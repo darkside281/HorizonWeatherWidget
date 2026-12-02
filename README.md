@@ -1,4 +1,5 @@
-# Horizon Weather
+# Horizon Weather -- Many Features Broken Still getting core functions to work --
+
 
 A modern Android weather app and 6-widget Jetpack Glance suite built with Jetpack Compose.
 
