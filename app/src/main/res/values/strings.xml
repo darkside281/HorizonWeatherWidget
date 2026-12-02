@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Horizon Weather</string>
+    <string name="widget_description">1. Scenic Horizon (4x2) — Illustrated sky &amp; 4-hour strip</string>
+    <string name="widget_pill_description">2. Minimal Frosted Pill (4x1) — Glass capsule with temp &amp; rain</string>
+    <string name="widget_clock_description">3. Editorial Clock &amp; Weather (4x2) — Clock, sunset &amp; AQI</string>
+    <string name="widget_radar_description">4. Split Radar &amp; Alerts (4x2) — Warnings, pollen &amp; radar</string>
+    <string name="widget_transparent_description">5. Transparent Forecast (4x3) — Clock, wind, sun &amp; 6-day strip</string>
+    <string name="widget_transparent_compact_description">6. Transparent Compact (4x2) — Clean clock, temp, wind &amp; sun over wallpaper</string>
+</resources>

@@ -1,0 +1,672 @@
+package com.horizon.weather.ui.weather
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.horizon.weather.model.DailyPoint
+import com.horizon.weather.model.HourlyPoint
+import com.horizon.weather.model.TempUnit
+import com.horizon.weather.model.WeatherCondition
+import com.horizon.weather.model.WeatherSnapshot
+import com.horizon.weather.model.formatTemp
+
+@Composable
+fun GlassWeatherCard(
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        color = palette.cardSurface,
+        border = BorderStroke(1.dp, palette.cardBorder),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun HourlyForecastCard(
+    snapshot: WeatherSnapshot,
+    palette: WeatherPalette,
+    unit: TempUnit,
+    modifier: Modifier = Modifier,
+) {
+    val itemWidth = 64.dp
+    val hourly = snapshot.hourly
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Text(
+                text = snapshot.headline,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val scrollState = rememberScrollState()
+            Box(modifier = Modifier.horizontalScroll(scrollState)) {
+                Column {
+                    // Row 1: Time + Weather icon + Temp / Sunset
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        hourly.forEach { point ->
+                            Column(
+                                modifier = Modifier.width(itemWidth),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = point.timeLabel,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                WeatherGlyph(
+                                    condition = point.condition,
+                                    isSunset = point.isSunset,
+                                    size = 26.dp,
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (point.isSunset) "Sunset" else "${point.tempC.formatTemp(unit)}°",
+                                    color = Color.White,
+                                    fontSize = if (point.isSunset) 13.sp else 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Row 2: Smooth Bezier temperature curve
+                    val totalWidth = itemWidth * hourly.size
+                    TemperatureCurveCanvas(
+                        points = hourly,
+                        curveColor = palette.curveColor,
+                        modifier = Modifier
+                            .width(totalWidth)
+                            .height(42.dp),
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Row 3: Precipitation probability
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        hourly.forEach { point ->
+                            Row(
+                                modifier = Modifier.width(itemWidth),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WaterDrop,
+                                    contentDescription = null,
+                                    tint = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = "${point.precipChance}%",
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "48-hour forecast",
+                    color = Color.White.copy(alpha = 0.86f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.86f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemperatureCurveCanvas(
+    points: List<HourlyPoint>,
+    curveColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (points.size < 2) return
+    val temps = points.map { it.tempC.toFloat() }
+    val minT = temps.minOrNull() ?: 0f
+    val maxT = temps.maxOrNull() ?: 1f
+    val span = (maxT - minT).coerceAtLeast(3f)
+
+    Canvas(modifier = modifier) {
+        val stepX = size.width / points.size
+        val topPad = 10f
+        val bottomPad = 10f
+        val usableH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+        val coords = points.mapIndexed { idx, p ->
+            val x = stepX * idx + stepX / 2f
+            val norm = (p.tempC - minT) / span
+            val y = size.height - bottomPad - norm * usableH
+            Offset(x, y)
+        }
+
+        val path = Path().apply {
+            moveTo(coords.first().x, coords.first().y)
+            for (i in 0 until coords.lastIndex) {
+                val p0 = coords[i]
+                val p1 = coords[i + 1]
+                val midX = (p0.x + p1.x) / 2f
+                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+            }
+        }
+
+        // Subtle soft glow under the curve
+        drawPath(
+            path = path,
+            color = curveColor.copy(alpha = 0.25f),
+            style = Stroke(width = 8f, cap = StrokeCap.Round),
+        )
+        drawPath(
+            path = path,
+            color = curveColor,
+            style = Stroke(width = 3.2f, cap = StrokeCap.Round),
+        )
+
+        coords.forEach { pt ->
+            drawCircle(color = Color.White, radius = 5.5f, center = pt)
+            drawCircle(color = curveColor, radius = 3.2f, center = pt)
+        }
+    }
+}
+
+@Composable
+fun PrecipitationCard(
+    snapshot: WeatherSnapshot,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    val hours = snapshot.hourly.take(6)
+    val maxVal = (hours.maxOfOrNull { it.precipMm } ?: 0f).coerceAtLeast(1.2f)
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.WaterDrop,
+                        contentDescription = null,
+                        tint = palette.precipBarTop,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Precipitation",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = "mm / hr",
+                    color = Color.White.copy(alpha = 0.68f),
+                    fontSize = 11.sp,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                hours.forEach { point ->
+                    val ratio = (point.precipMm / maxVal).coerceIn(0.06f, 1f)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = point.timeLabel.replace(" ", ""),
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .height(58.dp)
+                                .width(22.dp),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(ratio)
+                                    .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(palette.precipBarTop, palette.precipBarBottom)
+                                        )
+                                    )
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = String.format("%.2f", point.precipMm),
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DailyForecastCard(
+    daily: List<DailyPoint>,
+    palette: WeatherPalette,
+    unit: TempUnit,
+    modifier: Modifier = Modifier,
+) {
+    val weekMin = daily.minOfOrNull { it.lowC } ?: 0
+    val weekMax = daily.maxOfOrNull { it.highC } ?: 30
+    val span = (weekMax - weekMin).coerceAtLeast(1).toFloat()
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Text(
+                text = "${daily.size}-day forecast",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            daily.forEach { day ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = day.dayLabel,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.width(56.dp),
+                    )
+                    WeatherGlyph(condition = day.condition, size = 22.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${day.precipChance}%",
+                        color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        modifier = Modifier.width(36.dp),
+                    )
+                    Text(
+                        text = "${day.lowC.formatTemp(unit)}°",
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(34.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    // Temperature range bar
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                    ) {
+                        val startFrac = ((day.lowC - weekMin) / span).coerceIn(0f, 0.9f)
+                        val endFrac = ((day.highC - weekMin) / span).coerceIn(startFrac + 0.1f, 1f)
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val sx = size.width * startFrac
+                            val ex = size.width * endFrac
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(
+                                    listOf(palette.precipBarTop, Color(0xFFFFD685))
+                                ),
+                                topLeft = Offset(sx, 0f),
+                                size = Size((ex - sx).coerceAtLeast(8f), size.height),
+                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "${day.highC.formatTemp(unit)}°",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(34.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WeatherMetricsGrid(
+    snapshot: WeatherSnapshot,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MetricTile(
+                icon = Icons.Rounded.WaterDrop,
+                label = "Humidity",
+                value = "${snapshot.humidity}%",
+                detail = if (snapshot.humidity > 70) "Humid air" else "Comfortable",
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                icon = Icons.Rounded.Air,
+                label = "Wind",
+                value = "${snapshot.windKmh} km/h",
+                detail = if (snapshot.windKmh > 20) "Breezy" else "Gentle breeze",
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MetricTile(
+                icon = Icons.Rounded.WbSunny,
+                label = "UV Index",
+                value = String.format("%.1f", snapshot.uvIndex),
+                detail = when {
+                    snapshot.uvIndex >= 6f -> "High"
+                    snapshot.uvIndex >= 3f -> "Moderate"
+                    else -> "Low"
+                },
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+            MetricTile(
+                icon = Icons.Rounded.Visibility,
+                label = "Visibility",
+                value = "${snapshot.visibilityKm} km",
+                detail = if (snapshot.visibilityKm >= 15) "Crystal clear" else "Hazy",
+                palette = palette,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    detail: String,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 12.sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = value,
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = detail,
+                color = Color.White.copy(alpha = 0.68f),
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
+fun DemoSceneSwitcherBar(
+    isDemoMode: Boolean,
+    activeCondition: WeatherCondition,
+    onSelectLive: () -> Unit,
+    onSelectDemo: (WeatherCondition) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SceneChip(
+            label = "Live",
+            selected = !isDemoMode,
+            onClick = onSelectLive,
+        )
+        WeatherCondition.entries.forEach { cond ->
+            SceneChip(
+                label = cond.shortLabel,
+                selected = isDemoMode && activeCondition == cond,
+                onClick = { onSelectDemo(cond) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SceneChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) Color.White.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.24f),
+        border = BorderStroke(
+            1.dp,
+            if (selected) Color.White else Color.White.copy(alpha = 0.28f),
+        ),
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color(0xFF0E294B) else Color.White,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+fun WeatherGlyph(
+    condition: WeatherCondition,
+    isSunset: Boolean = false,
+    size: Dp = 24.dp,
+) {
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+
+        if (isSunset) {
+            // Coral setting sun over horizon bar (nod to the reference screenshot)
+            drawCircle(
+                color = Color(0xFFFF7A6B),
+                radius = w * 0.26f,
+                center = Offset(w * 0.5f, h * 0.54f),
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(w * 0.14f, h * 0.68f),
+                end = Offset(w * 0.86f, h * 0.68f),
+                strokeWidth = w * 0.09f,
+                cap = StrokeCap.Round,
+            )
+            return@Canvas
+        }
+
+        when (condition) {
+            WeatherCondition.SUNNY, WeatherCondition.GOLDEN_HOUR -> {
+                drawCircle(
+                    color = Color(0xFFFFD54F),
+                    radius = w * 0.28f,
+                    center = Offset(w * 0.5f, h * 0.5f),
+                )
+            }
+            WeatherCondition.CLEAR_NIGHT -> {
+                drawCircle(
+                    color = Color(0xFFFFF3B0),
+                    radius = w * 0.28f,
+                    center = Offset(w * 0.52f, h * 0.5f),
+                )
+                drawCircle(
+                    color = Color(0xFF1A2B52),
+                    radius = w * 0.23f,
+                    center = Offset(w * 0.64f, h * 0.42f),
+                )
+            }
+            WeatherCondition.MOSTLY_CLOUDY -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.56f), Color.White)
+            }
+            WeatherCondition.RAINY -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color.White)
+                drawLine(Color(0xFF7CE8FF), Offset(w * 0.36f, h * 0.70f), Offset(w * 0.30f, h * 0.86f), w * 0.08f, StrokeCap.Round)
+                drawLine(Color(0xFF7CE8FF), Offset(w * 0.54f, h * 0.70f), Offset(w * 0.48f, h * 0.86f), w * 0.08f, StrokeCap.Round)
+                drawLine(Color(0xFF7CE8FF), Offset(w * 0.70f, h * 0.70f), Offset(w * 0.64f, h * 0.86f), w * 0.08f, StrokeCap.Round)
+            }
+            WeatherCondition.THUNDERSTORM -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.42f), Color(0xFFE3ECFA))
+                val bolt = Path().apply {
+                    moveTo(w * 0.54f, h * 0.56f)
+                    lineTo(w * 0.40f, h * 0.74f)
+                    lineTo(w * 0.52f, h * 0.74f)
+                    lineTo(w * 0.44f, h * 0.92f)
+                    lineTo(w * 0.64f, h * 0.68f)
+                    lineTo(w * 0.52f, h * 0.68f)
+                    close()
+                }
+                drawPath(bolt, color = Color(0xFFFFD54F))
+            }
+            WeatherCondition.SNOWY -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color.White)
+                drawCircle(Color.White, w * 0.06f, Offset(w * 0.34f, h * 0.78f))
+                drawCircle(Color.White, w * 0.06f, Offset(w * 0.52f, h * 0.84f))
+                drawCircle(Color.White, w * 0.06f, Offset(w * 0.68f, h * 0.78f))
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMiniCloud(
+    w: Float,
+    h: Float,
+    center: Offset,
+    color: Color,
+) {
+    drawCircle(color, w * 0.19f, Offset(center.x - w * 0.16f, center.y + h * 0.04f))
+    drawCircle(color, w * 0.24f, Offset(center.x + w * 0.02f, center.y - h * 0.06f))
+    drawCircle(color, w * 0.17f, Offset(center.x + w * 0.22f, center.y + h * 0.05f))
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(center.x - w * 0.35f, center.y),
+        size = Size(w * 0.74f, h * 0.23f),
+        cornerRadius = CornerRadius(h * 0.12f, h * 0.12f),
+    )
+}

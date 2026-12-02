@@ -1,0 +1,141 @@
+package com.horizon.weather.data
+
+import android.annotation.SuppressLint
+import android.content.Context
+import com.horizon.weather.model.SavedLocation
+import com.horizon.weather.model.TempUnit
+import com.horizon.weather.model.WeatherCondition
+import com.horizon.weather.model.WeatherSnapshot
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+enum class LocationMode {
+    AUTOMATIC,
+    MANUAL,
+}
+
+object WeatherPreferences {
+    private const val PREFS_NAME = "horizon_weather_prefs"
+    private const val KEY_LAST_SNAPSHOT = "last_snapshot_json"
+    private const val KEY_WIDGET_SNAPSHOT = "widget_snapshot_json"
+    private const val KEY_WIDGET_LOCATION = "widget_location_json"
+    private const val KEY_SAVED_LOCATIONS = "saved_locations_json"
+    private const val KEY_LOCATION_MODE = "location_mode"
+    private const val KEY_TEMP_UNIT = "temp_unit"
+    private const val KEY_REFRESH_INTERVAL_MIN = "refresh_interval_minutes"
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveSnapshot(context: Context, snapshot: WeatherSnapshot) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_SNAPSHOT, json.encodeToString(snapshot))
+            .commit()
+    }
+
+    fun loadSnapshotOrNull(context: Context): WeatherSnapshot? {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_SNAPSHOT, null) ?: return null
+        return runCatching { json.decodeFromString<WeatherSnapshot>(raw) }.getOrNull()
+    }
+
+    fun loadSnapshot(context: Context): WeatherSnapshot {
+        return loadSnapshotOrNull(context)
+            ?: DemoWeatherFactory.snapshotFor(WeatherCondition.MOSTLY_CLOUDY)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveLocations(context: Context, locations: List<SavedLocation>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SAVED_LOCATIONS, json.encodeToString(locations))
+            .commit()
+    }
+
+    fun loadLocations(context: Context): List<SavedLocation> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SAVED_LOCATIONS, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<SavedLocation>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveWidgetLocation(context: Context, location: SavedLocation?) {
+        val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        if (location == null) {
+            editor.remove(KEY_WIDGET_LOCATION)
+            editor.remove(KEY_WIDGET_SNAPSHOT)
+        } else {
+            editor.putString(KEY_WIDGET_LOCATION, json.encodeToString(location))
+        }
+        editor.commit()
+    }
+
+    fun loadWidgetLocation(context: Context): SavedLocation? {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_WIDGET_LOCATION, null) ?: return null
+        return runCatching { json.decodeFromString<SavedLocation>(raw) }.getOrNull()
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveWidgetSnapshot(context: Context, snapshot: WeatherSnapshot) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WIDGET_SNAPSHOT, json.encodeToString(snapshot))
+            .commit()
+    }
+
+    fun loadWidgetSnapshot(context: Context): WeatherSnapshot {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val pinnedLoc = loadWidgetLocation(context)
+        if (pinnedLoc != null) {
+            val pinnedRaw = prefs.getString(KEY_WIDGET_SNAPSHOT, null)
+            if (pinnedRaw != null) {
+                runCatching { json.decodeFromString<WeatherSnapshot>(pinnedRaw) }.getOrNull()?.let { return it }
+            }
+        }
+        return loadSnapshot(context)
+    }
+
+    fun saveLocationMode(context: Context, mode: LocationMode) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LOCATION_MODE, mode.name)
+            .apply()
+    }
+
+    fun loadLocationMode(context: Context): LocationMode {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LOCATION_MODE, LocationMode.AUTOMATIC.name)
+        return runCatching { LocationMode.valueOf(raw ?: LocationMode.AUTOMATIC.name) }
+            .getOrDefault(LocationMode.AUTOMATIC)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveTempUnit(context: Context, unit: TempUnit) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TEMP_UNIT, unit.name)
+            .commit()
+    }
+
+    fun loadTempUnit(context: Context): TempUnit {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_TEMP_UNIT, TempUnit.CELSIUS.name)
+        return runCatching { TempUnit.valueOf(raw ?: TempUnit.CELSIUS.name) }
+            .getOrDefault(TempUnit.CELSIUS)
+    }
+
+    fun saveRefreshIntervalMinutes(context: Context, minutes: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_REFRESH_INTERVAL_MIN, minutes)
+            .apply()
+    }
+
+    fun loadRefreshIntervalMinutes(context: Context): Int {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_REFRESH_INTERVAL_MIN, 30)
+    }
+}

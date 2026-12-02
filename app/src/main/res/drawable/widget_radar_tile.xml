@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="120dp"
+    android:viewportWidth="160"
+    android:viewportHeight="120">
+    <!-- Dark map base -->
+    <path
+        android:fillColor="#FF0C182B"
+        android:pathData="M16,0 L144,0 Q160,0 160,16 L160,104 Q160,120 144,120 L16,120 Q0,120 0,104 L0,16 Q0,0 16,0 Z" />
+    <!-- Subtle grid lines -->
+    <path android:strokeColor="#22FFFFFF" android:strokeWidth="1" android:pathData="M0,40 L160,40 M0,80 L160,80 M45,0 L45,120 M115,0 L115,120" />
+    <!-- Radar rings -->
+    <path android:strokeColor="#307CE8FF" android:strokeWidth="1" android:pathData="M80,60m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path android:strokeColor="#207CE8FF" android:strokeWidth="1" android:pathData="M80,60m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0" />
+    <!-- Glowing precipitation cells -->
+    <path android:fillColor="#6629B6F6" android:pathData="M56,52m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0" />
+    <path android:fillColor="#8800E676" android:pathData="M92,66m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path android:fillColor="#9964FFDA" android:pathData="M78,56m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+    <!-- Center location pin -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M80,60m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <path android:fillColor="#FF29B6F6" android:pathData="M80,60m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+</vector>
