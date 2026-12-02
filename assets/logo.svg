@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="128" height="128">
+  <defs>
+    <clipPath id="rounded">
+      <rect x="0" y="0" width="108" height="108" rx="24" ry="24" />
+    </clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1B4B" />
+      <stop offset="52%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#042F2E" />
+    </linearGradient>
+    <radialGradient id="glow" cx="54" cy="48" r="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.25" />
+      <stop offset="60%" stop-color="#2DD4BF" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sunGlow" cx="74" cy="31" r="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.60" />
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sunCore" x1="68" y1="24" x2="80" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <linearGradient id="ribbonEcho" x1="18" y1="72" x2="92" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#A855F7" />
+    </linearGradient>
+    <linearGradient id="ribbonPrimary" x1="14" y1="66" x2="94" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#A855F7" />
+    </linearGradient>
+    <linearGradient id="rim" x1="24" y1="78" x2="84" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0" />
+      <stop offset="50%" stop-color="#5EEAD4" stop-opacity="1" />
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#rounded)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#sky)" />
+    <ellipse cx="54" cy="48" rx="44" ry="32" fill="url(#glow)" />
+
+    <circle cx="74" cy="31" r="15" fill="url(#sunGlow)" />
+    <circle cx="74" cy="31" r="7.5" fill="url(#sunCore)" />
+
+    <path d="M18,72 Q42,38 62,56 T92,46" fill="none" stroke="url(#ribbonEcho)" stroke-width="3.2" stroke-opacity="0.48" stroke-linecap="round" />
+    <path d="M14,66 Q38,24 58,46 T94,35" fill="none" stroke="url(#ribbonPrimary)" stroke-width="6.4" stroke-opacity="0.95" stroke-linecap="round" />
+
+    <path d="M29,45 C24.5,45 22,42 22,38.8 C22,35.8 24.4,33.4 27.6,33.2 C29.1,29.2 33,26.8 37.3,26.8 C42.6,26.8 46.7,30.4 47.4,35 C50.3,35.4 52.5,37.7 52.5,40.4 C52.5,43.1 50.1,45 47,45 Z" fill="#EEF6FF" fill-opacity="0.92" />
+    <path d="M31,49 L29.2,53.5 M38,49 L36.2,53.5 M45,49 L43.2,53.5" fill="none" stroke="#38BDF8" stroke-width="2.0" stroke-opacity="0.80" stroke-linecap="round" />
+
+    <path d="M0,84 L34,55 L56,72 L78,50 L108,78 L108,108 L0,108 Z" fill="#090D1C" />
+    <path d="M34,55 L46,64 L28,77 Z" fill="#1E293B" fill-opacity="0.72" />
+    <path d="M78,50 L89,61 L71,73 Z" fill="#1E293B" fill-opacity="0.72" />
+
+    <path d="M24,78 L84,78" fill="none" stroke="url(#rim)" stroke-width="1.6" stroke-opacity="0.65" stroke-linecap="round" />
+  </g>
+  <rect x="0.75" y="0.75" width="106.5" height="106.5" rx="23.25" ry="23.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5" />
+</svg>
