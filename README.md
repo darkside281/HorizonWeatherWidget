@@ -1,11 +1,12 @@
-<p align="center">
+<div align="center">
   <img src="assets/logo.svg" alt="Horizon Weather Logo" width="110" height="110" />
-</p>
 
-# Horizon Weather
-> **-- Many Features Broken • Still getting core functions to work --**
+  <h1>Horizon Weather</h1>
 
-A modern Android weather app and 6-widget Jetpack Glance suite built with Jetpack Compose.
+  <p><strong>-- Many Features Broken • Still getting core functions to work --</strong></p>
+
+  <p>A modern Android weather app and 6-widget Jetpack Glance suite built with Jetpack Compose.</p>
+</div>
 
 ## Features
 - **Dynamic Illustrated Weather Landscapes**: Animated painterly sky, drifting clouds, rolling hills, pine silhouettes, ridge cabin, rain streaks, snow flurries, fog, stars, storm lightning, and golden-hour sun reacting to live conditions.
