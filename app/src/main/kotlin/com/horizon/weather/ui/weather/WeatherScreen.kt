@@ -665,6 +665,13 @@ private fun WeatherOptionsDialog(
     onOpenAbout: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.1"
+        }.getOrDefault("1.0.1")
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(26.dp),
@@ -700,7 +707,7 @@ private fun WeatherOptionsDialog(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                VersionPill(version = "v1.0.0")
+                                VersionPill(version = "v$appVersion")
                             }
                             Text(
                                 text = "Weather & Widget Settings",
@@ -1037,7 +1044,7 @@ private fun WeatherOptionsDialog(
                             fontWeight = FontWeight.Medium,
                         )
                     }
-                    VersionPill(version = "v1.0.0")
+                    VersionPill(version = "v$appVersion")
                 }
             }
         }
@@ -1377,6 +1384,13 @@ private fun CitySearchDialog(
         } else {
             null
         }
+    }
+
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.1"
+        }.getOrDefault("1.0.1")
     }
 
     Dialog(onDismissRequest = onDismiss) {
