@@ -28,6 +28,8 @@ data class WeatherUiState(
     val selectedLocationIndex: Int = 0,
     val isDemoMode: Boolean = false,
     val demoCondition: WeatherCondition = WeatherCondition.MOSTLY_CLOUDY,
+    val devAnimationBarEnabled: Boolean = false,
+    val animationOverride: WeatherCondition? = null,
     val locationMode: LocationMode = LocationMode.AUTOMATIC,
     val widgetLocation: SavedLocation? = null,
     val refreshIntervalMinutes: Int = 30,
@@ -57,6 +59,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedUnit = WeatherPreferences.loadTempUnit(application)
         val savedWidgetLoc = WeatherPreferences.loadWidgetLocation(application)
         val savedInterval = WeatherPreferences.loadRefreshIntervalMinutes(application)
+        val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
 
         _uiState.update {
             it.copy(
@@ -66,6 +69,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 unit = savedUnit,
                 widgetLocation = savedWidgetLoc,
                 refreshIntervalMinutes = savedInterval,
+                devAnimationBarEnabled = savedDevBar,
                 isDemoMode = false,
             )
         }
@@ -97,6 +101,21 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         WeatherPreferences.saveRefreshIntervalMinutes(getApplication(), minutes)
         WidgetRefreshScheduler.schedule(getApplication(), minutes)
         _uiState.update { it.copy(refreshIntervalMinutes = minutes) }
+    }
+
+    fun toggleDevAnimationBar() {
+        val next = !_uiState.value.devAnimationBarEnabled
+        WeatherPreferences.saveDevAnimationBarEnabled(getApplication(), next)
+        _uiState.update {
+            it.copy(
+                devAnimationBarEnabled = next,
+                animationOverride = if (next) it.animationOverride else null,
+            )
+        }
+    }
+
+    fun setAnimationOverride(condition: WeatherCondition?) {
+        _uiState.update { it.copy(animationOverride = condition) }
     }
 
     fun setWidgetLocation(location: SavedLocation?) {

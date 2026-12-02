@@ -1,6 +1,8 @@
 package com.horizon.weather.ui.weather
 
 import android.annotation.SuppressLint
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -150,6 +152,7 @@ fun InteractiveRadarCard(
     modifier: Modifier = Modifier,
 ) {
     val isPreview = LocalInspectionMode.current
+    var selectedLayer by remember { mutableStateOf("radar") }
 
     GlassWeatherCard(palette = palette, modifier = modifier) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -174,7 +177,7 @@ fun InteractiveRadarCard(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = "RainViewer animated precipitation • ${snapshot.locationName}",
+                            text = "Interactive live map • ${snapshot.locationName}",
                             color = Color.White.copy(alpha = 0.68f),
                             fontSize = 11.sp,
                         )
@@ -209,15 +212,53 @@ fun InteractiveRadarCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Layer switcher pills (Radar / Rain / Wind / Clouds / Temp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(
+                    "radar" to "Radar",
+                    "rain" to "Rain",
+                    "wind" to "Wind",
+                    "clouds" to "Clouds",
+                    "temp" to "Temp",
+                ).forEach { (key, label) ->
+                    val active = selectedLayer == key
+                    Surface(
+                        shape = CircleShape,
+                        color = if (active) Color(0xFF39C4F0) else Color.White.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .clickable { selectedLayer = key },
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) Color(0xFF07182E) else Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
+                    .height(230.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF0A1D38))
-                    .clickable(onClick = onOpenFullscreen),
+                    .background(Color(0xFF0A1D38)),
             ) {
                 if (isPreview) {
                     RadarPreviewPlaceholder(
@@ -226,10 +267,10 @@ fun InteractiveRadarCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    RainViewerRadarWebView(
+                    LiveRadarWebView(
                         latitude = snapshot.latitude,
                         longitude = snapshot.longitude,
-                        interactive = false,
+                        overlay = selectedLayer,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -336,10 +377,10 @@ fun FullscreenRadarDialog(
                     }
                 }
 
-                RainViewerRadarWebView(
+                LiveRadarWebView(
                     latitude = snapshot.latitude,
                     longitude = snapshot.longitude,
-                    interactive = true,
+                    overlay = "radar",
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -351,88 +392,51 @@ fun FullscreenRadarDialog(
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun RainViewerRadarWebView(
+private fun LiveRadarWebView(
     latitude: Double,
     longitude: Double,
-    interactive: Boolean,
+    overlay: String,
     modifier: Modifier = Modifier,
 ) {
-    val html = remember(latitude, longitude, interactive) {
-        buildRadarHtml(latitude, longitude, interactive)
+    val product = if (overlay == "radar") "radar" else "ecmwf"
+    val radarUrl = remember(latitude, longitude, overlay) {
+        "https://embed.windy.com/embed2.html" +
+            "?lat=$latitude&lon=$longitude" +
+            "&detailLat=$latitude&detailLon=$longitude" +
+            "&zoom=7&level=surface" +
+            "&overlay=$overlay&product=$product" +
+            "&menu=&message=true&marker=true&calendar=now" +
+            "&type=map&location=coordinates&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1"
     }
 
     AndroidView(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
                 webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.loadWithOverviewMode = true
+                settings.useWideViewPort = true
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                 setBackgroundColor(android.graphics.Color.parseColor("#0A1D38"))
-                loadDataWithBaseURL("https://tilecache.rainviewer.com/", html, "text/html", "UTF-8", null)
+                tag = radarUrl
+                loadUrl(radarUrl)
             }
         },
         update = { webView ->
-            if (webView.tag != "$latitude,$longitude,$interactive") {
-                webView.tag = "$latitude,$longitude,$interactive"
-                webView.loadDataWithBaseURL("https://tilecache.rainviewer.com/", html, "text/html", "UTF-8", null)
+            if (webView.tag != radarUrl) {
+                webView.tag = radarUrl
+                webView.loadUrl(radarUrl)
             }
         },
     )
 }
-
-private fun buildRadarHtml(lat: Double, lon: Double, interactive: Boolean): String = """
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-  html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#0a1d38; font-family: sans-serif; }
-  .hud { position:fixed; bottom:10px; left:10px; right:10px; z-index:999; display:flex; gap:8px; align-items:center;
-         background:rgba(7,20,41,0.82); color:#fff; padding:8px 12px; border-radius:14px; border:1px solid rgba(255,255,255,0.2); font-size:12px; }
-  .btn { background:#39c4f0; color:#071429; border:none; border-radius:10px; padding:5px 10px; font-weight:700; cursor:pointer; }
-</style>
-</head>
-<body>
-<div id="map"></div>
-${if (interactive) """<div class="hud"><button class="btn" id="toggle">Pause</button><span id="stamp">Loading radar...</span></div>""" else ""}
-<script>
-  var map = L.map('map', { zoomControl: ${if (interactive) "true" else "false"}, attributionControl: false }).setView([$lat, $lon], 7);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 14 }).addTo(map);
-  L.circleMarker([$lat, $lon], { radius: 6, color: '#ffffff', fillColor: '#39c4f0', fillOpacity: 1, weight: 2 }).addTo(map);
-
-  var frames = [], layers = {}, idx = 0, playing = true, timer = null;
-  fetch('https://api.rainviewer.com/public/weather-maps.json')
-    .then(r => r.json())
-    .then(data => {
-      var host = data.host;
-      frames = (data.radar.past || []).concat(data.radar.nowcast || []);
-      if (!frames.length) return;
-      function show(i) {
-        Object.values(layers).forEach(l => l.setOpacity(0));
-        var f = frames[i];
-        if (!layers[f.path]) {
-          layers[f.path] = L.tileLayer(host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0.72, zIndex: 10 }).addTo(map);
-        }
-        layers[f.path].setOpacity(0.72);
-        var el = document.getElementById('stamp');
-        if (el) el.textContent = new Date(f.time * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-      }
-      show(frames.length - 1);
-      timer = setInterval(() => { if (playing) { idx = (idx + 1) % frames.length; show(idx); } }, 650);
-      var btn = document.getElementById('toggle');
-      if (btn) btn.onclick = () => { playing = !playing; btn.textContent = playing ? 'Pause' : 'Play'; };
-    }).catch(() => {
-      var el = document.getElementById('stamp');
-      if (el) el.textContent = 'Radar unavailable offline';
-    });
-</script>
-</body>
-</html>
-""".trimIndent()
 
 @Composable
 fun AirQualityPollenCard(

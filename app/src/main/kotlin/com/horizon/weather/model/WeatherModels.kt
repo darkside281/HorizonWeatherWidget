@@ -10,6 +10,7 @@ enum class WeatherCondition(val label: String, val shortLabel: String) {
     RAINY("Light Rain", "Rainy"),
     THUNDERSTORM("Thunderstorms", "Storm"),
     SNOWY("Snow Flurries", "Snowy"),
+    FOGGY("Foggy", "Fog"),
     CLEAR_NIGHT("Clear Night", "Night"),
 }
 
@@ -54,6 +55,8 @@ data class DailyPoint(
     val lowC: Int,
     val highC: Int,
     val precipChance: Int,
+    val windKmh: Int = 14,
+    val windCompass: String = "SW",
 )
 
 @Serializable

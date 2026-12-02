@@ -71,14 +71,7 @@ import com.horizon.weather.ui.weather.toPalette
 
 class HorizonWeatherWidget : GlanceAppWidget() {
 
-    companion object {
-        private val COMPACT_SIZE = DpSize(180.dp, 120.dp)
-        private val WIDE_SIZE = DpSize(300.dp, 140.dp)
-    }
-
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(COMPACT_SIZE, WIDE_SIZE)
-    )
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override val stateDefinition = PreferencesGlanceStateDefinition
 
@@ -233,6 +226,7 @@ private fun WeatherCondition.toWidgetBackgroundRes(): Int = when (this) {
     WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
     WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
     WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
+    WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy
     WeatherCondition.CLEAR_NIGHT -> R.drawable.widget_bg_night
 }
 

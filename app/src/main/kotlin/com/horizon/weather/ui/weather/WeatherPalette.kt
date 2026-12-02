@@ -144,6 +144,26 @@ fun WeatherCondition.toPalette(): WeatherPalette = when (this) {
         windowGlow = Color(0xFFFFD275),
     )
 
+    WeatherCondition.FOGGY -> WeatherPalette(
+        skyTop = Color(0xFF6B7F8E),
+        skyMid = Color(0xFF94A7B5),
+        skyHorizon = Color(0xFFD2DDE5),
+        celestialGlow = Color(0xFFEBF2F7),
+        farMountain = Color(0xFF7D91A0),
+        midHill = Color(0xFF637A86),
+        nearHill = Color(0xFF4B626E),
+        foregroundHill = Color(0xFF394F5B),
+        treeSilhouette = Color(0xFF283A45),
+        lowerBackdropTop = Color(0xFF3A5260),
+        lowerBackdropBottom = Color(0xFF283C4A),
+        cardSurface = Color(0x421D313F),
+        cardBorder = Color(0x45E3EFF7),
+        curveColor = Color(0xF0E6F2FA),
+        precipBarTop = Color(0xFFC5DCEB),
+        precipBarBottom = Color(0x447B9BB0),
+        windowGlow = Color(0xFFFFD87A),
+    )
+
     WeatherCondition.CLEAR_NIGHT -> WeatherPalette(
         skyTop = Color(0xFF070D24),
         skyMid = Color(0xFF13224A),

@@ -57,7 +57,7 @@ class OpenMeteoRepository {
             append("?latitude=${location.latitude}&longitude=${location.longitude}")
             append("&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure")
             append("&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index")
-            append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max")
+            append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant")
             append("&timezone=auto&forecast_days=10")
         }
         val body = httpGet(forecastUrl)
@@ -134,12 +134,15 @@ class OpenMeteoRepository {
                 0 -> "Today"
                 else -> date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale.US) ?: "Day ${i + 1}"
             }
+            val windDir = dto.daily.windDirectionDominant.getOrElse(i) { 225.0 }.roundToInt()
             DailyPoint(
                 dayLabel = dayName,
                 condition = mapWmoCode(dto.daily.weatherCode.getOrElse(i) { 0 }, isDay = true, isGoldenHour = false),
                 lowC = dto.daily.tempMin.getOrElse(i) { 0.0 }.roundToInt(),
                 highC = dto.daily.tempMax.getOrElse(i) { 0.0 }.roundToInt(),
                 precipChance = dto.daily.precipProbMax.getOrElse(i) { 0 },
+                windKmh = dto.daily.windSpeedMax.getOrElse(i) { 12.0 }.roundToInt(),
+                windCompass = degreesToCompass(windDir),
             )
         }
 
@@ -304,7 +307,8 @@ class OpenMeteoRepository {
             isDay -> WeatherCondition.SUNNY
             else -> WeatherCondition.CLEAR_NIGHT
         }
-        2, 3, 45, 48 -> if (!isDay && code == 2) WeatherCondition.CLEAR_NIGHT else WeatherCondition.MOSTLY_CLOUDY
+        2, 3 -> if (!isDay && code == 2) WeatherCondition.CLEAR_NIGHT else WeatherCondition.MOSTLY_CLOUDY
+        45, 48 -> WeatherCondition.FOGGY
         51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherCondition.RAINY
         71, 73, 75, 77, 85, 86 -> WeatherCondition.SNOWY
         95, 96, 99 -> WeatherCondition.THUNDERSTORM
@@ -386,6 +390,8 @@ private data class DailyDto(
     val sunrise: List<String> = emptyList(),
     val sunset: List<String> = emptyList(),
     @SerialName("precipitation_probability_max") val precipProbMax: List<Int> = emptyList(),
+    @SerialName("wind_speed_10m_max") val windSpeedMax: List<Double> = emptyList(),
+    @SerialName("wind_direction_10m_dominant") val windDirectionDominant: List<Double> = emptyList(),
 )
 
 @Serializable

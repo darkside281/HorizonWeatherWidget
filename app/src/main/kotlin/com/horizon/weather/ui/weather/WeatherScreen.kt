@@ -1,7 +1,9 @@
 package com.horizon.weather.ui.weather
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -46,11 +48,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,8 +74,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.horizon.weather.R
 import com.horizon.weather.data.DemoWeatherFactory
+import com.horizon.weather.data.GitHubUpdateChecker
 import com.horizon.weather.data.LocationMode
+import com.horizon.weather.data.UpdateCheckResult
 import com.horizon.weather.model.SavedLocation
+import kotlinx.coroutines.launch
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.formatTemp
@@ -126,6 +134,8 @@ fun WeatherScreen(
         },
         onSelectWidgetLocation = viewModel::setWidgetLocation,
         onSelectRefreshInterval = viewModel::setRefreshInterval,
+        onToggleDevAnimationBar = viewModel::toggleDevAnimationBar,
+        onSetAnimationOverride = viewModel::setAnimationOverride,
         onSelectLocation = viewModel::selectSavedLocation,
         onRemoveSavedLocation = viewModel::removeSavedLocation,
         onOpenSearch = viewModel::openSearch,
@@ -149,6 +159,8 @@ fun WeatherScreenContent(
     onSelectLocationMode: (LocationMode) -> Unit = {},
     onSelectWidgetLocation: (SavedLocation?) -> Unit = {},
     onSelectRefreshInterval: (Int) -> Unit = {},
+    onToggleDevAnimationBar: () -> Unit = {},
+    onSetAnimationOverride: (WeatherCondition?) -> Unit = {},
     onSelectLocation: (Int) -> Unit,
     onRemoveSavedLocation: (Int) -> Unit = {},
     onOpenSearch: () -> Unit,
@@ -158,7 +170,8 @@ fun WeatherScreenContent(
     onPickCoordinates: (Double, Double) -> Unit = { _, _ -> },
 ) {
     val snapshot = state.snapshot
-    val palette = snapshot.condition.toPalette()
+    val visualCondition = state.animationOverride ?: snapshot.condition
+    val palette = visualCondition.toPalette()
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
 
@@ -175,7 +188,7 @@ fun WeatherScreenContent(
     ) {
         // Full-bleed illustrated landscape in the upper portion
         IllustratedLandscapeCanvas(
-            condition = snapshot.condition,
+            condition = visualCondition,
             palette = palette,
             modifier = Modifier
                 .fillMaxWidth()
@@ -390,6 +403,20 @@ fun WeatherScreenContent(
                 }
             }
 
+            // Developer Weather Animation Override Bar (only shown when enabled in Options)
+            if (state.devAnimationBarEnabled) {
+                item {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    DemoSceneSwitcherBar(
+                        isDemoMode = state.animationOverride != null,
+                        activeCondition = state.animationOverride ?: snapshot.condition,
+                        onSelectLive = { onSetAnimationOverride(null) },
+                        onSelectDemo = { cond -> onSetAnimationOverride(cond) },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
+
             // Error banner if offline
             item {
                 AnimatedVisibility(visible = state.errorMessage != null) {
@@ -414,7 +441,7 @@ fun WeatherScreenContent(
             // Severe Weather Alert Banner (when active)
             if (snapshot.alert != null) {
                 item {
-                    Spacer(modifier = Modifier.height(82.dp))
+                    Spacer(modifier = Modifier.height(if (state.devAnimationBarEnabled) 36.dp else 82.dp))
                     SevereWeatherAlertCard(
                         alert = snapshot.alert,
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -424,7 +451,12 @@ fun WeatherScreenContent(
 
             // 1. Hourly forecast card (overlapping the horizon hills)
             item {
-                Spacer(modifier = Modifier.height(if (snapshot.alert != null) 14.dp else 94.dp))
+                val topGap = when {
+                    snapshot.alert != null -> 14.dp
+                    state.devAnimationBarEnabled -> 48.dp
+                    else -> 94.dp
+                }
+                Spacer(modifier = Modifier.height(topGap))
                 HourlyForecastCard(
                     snapshot = snapshot,
                     palette = palette,
@@ -502,12 +534,14 @@ fun WeatherScreenContent(
                 locationMode = state.locationMode,
                 widgetLocation = state.widgetLocation,
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
+                devAnimationBarEnabled = state.devAnimationBarEnabled,
                 unit = state.unit,
                 savedLocations = state.savedLocations,
                 selectedIndex = state.selectedLocationIndex,
                 onSelectLocationMode = onSelectLocationMode,
                 onSelectWidgetLocation = onSelectWidgetLocation,
                 onSelectRefreshInterval = onSelectRefreshInterval,
+                onToggleDevAnimationBar = onToggleDevAnimationBar,
                 onOpenManualInput = {
                     onCloseOptions()
                     onOpenSearch()
@@ -616,12 +650,14 @@ private fun WeatherOptionsDialog(
     locationMode: LocationMode,
     widgetLocation: SavedLocation?,
     refreshIntervalMinutes: Int,
+    devAnimationBarEnabled: Boolean,
     unit: TempUnit,
     savedLocations: List<SavedLocation>,
     selectedIndex: Int,
     onSelectLocationMode: (LocationMode) -> Unit,
     onSelectWidgetLocation: (SavedLocation?) -> Unit,
     onSelectRefreshInterval: (Int) -> Unit,
+    onToggleDevAnimationBar: () -> Unit,
     onOpenManualInput: () -> Unit,
     onToggleUnit: () -> Unit,
     onPickSavedLocation: (Int) -> Unit,
@@ -932,6 +968,49 @@ private fun WeatherOptionsDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                Text(
+                    text = "Developer Options",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onToggleDevAnimationBar)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Animation Preview Bar",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Show weather override chips on main view",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = devAnimationBarEnabled,
+                        onCheckedChange = { onToggleDevAnimationBar() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF07182E),
+                            checkedTrackColor = Color(0xFF39C4F0),
+                        ),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 // About Horizon Weather button
                 Row(
                     modifier = Modifier
@@ -998,6 +1077,16 @@ private fun VersionPill(
 private fun AboutHorizonDialog(
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val currentVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
+        }.getOrDefault("1.0.0")
+    }
+    var isChecking by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -1030,11 +1119,11 @@ private fun AboutHorizonDialog(
                                 fontWeight = FontWeight.Bold,
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            VersionPill(version = "v1.0.0")
+                            VersionPill(version = "v$currentVersion")
                         }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Version 1.0.0",
+                            text = "Version $currentVersion",
                             color = Color.White.copy(alpha = 0.6f),
                             fontSize = 12.sp,
                         )
@@ -1053,7 +1142,7 @@ private fun AboutHorizonDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Privacy: Your saved locations, settings, and GPS coordinates are stored only on this device and are used solely to fetch weather forecasts directly from Open-Meteo, RainViewer, and OpenStreetMap.",
+                    text = "Privacy: Your saved locations, settings, and GPS coordinates are stored only on this device and are used solely to fetch weather forecasts directly from Open-Meteo, Windy, and OpenStreetMap.",
                     color = Color.White.copy(alpha = 0.68f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
@@ -1062,13 +1151,132 @@ private fun AboutHorizonDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Data Sources: Weather & Tree/Grass/Weed Pollen provided by Open-Meteo; animated precipitation radar by RainViewer; reverse geocoding by OpenStreetMap.",
+                    text = "Data Sources: Weather & Tree/Grass/Weed Pollen provided by Open-Meteo; live interactive radar by Windy; reverse geocoding by OpenStreetMap.",
                     color = Color.White.copy(alpha = 0.68f),
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // Manual GitHub Update Check button (only checks when user taps)
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable(enabled = !isChecking) {
+                            isChecking = true
+                            updateResult = null
+                            scope.launch {
+                                updateResult = GitHubUpdateChecker.checkLatestRelease(currentVersion)
+                                isChecking = false
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isChecking) {
+                            CircularProgressIndicator(
+                                color = Color(0xFF4FC3F7),
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "Check for Updates",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                // Update check result banner
+                when (val res = updateResult) {
+                    is UpdateCheckResult.UpToDate -> {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "You're up to date (${res.currentVersion}).",
+                            color = Color(0xFF4CD97B),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    is UpdateCheckResult.NoReleasesYet -> {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "No GitHub releases published yet (current: v${res.currentVersion}).",
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 12.sp,
+                        )
+                    }
+                    is UpdateCheckResult.Error -> {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Update check failed: ${res.message}",
+                            color = Color(0xFFFF8A80),
+                            fontSize = 12.sp,
+                        )
+                    }
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0x2E38BDF8),
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = "Update available: ${res.latestVersion}",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (res.notes.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = res.notes,
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF38BDF8),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(res.downloadUrl))
+                                                )
+                                            }
+                                        },
+                                ) {
+                                    Text(
+                                        text = "Download Update",
+                                        color = Color(0xFF07182E),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    null -> Unit
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

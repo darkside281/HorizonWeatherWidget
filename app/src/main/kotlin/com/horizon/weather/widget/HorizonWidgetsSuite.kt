@@ -1,6 +1,13 @@
 package com.horizon.weather.widget
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -18,6 +25,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
@@ -58,8 +66,6 @@ suspend fun updateAllHorizonWidgets(context: Context) {
         MinimalPillWidget(),
         ClockWeatherWidget(),
         RadarAlertsWidget(),
-        TransparentForecastWidget(),
-        TransparentCompactWidget(),
     )
     val manager = GlanceAppWidgetManager(context)
     val rev = System.currentTimeMillis()
@@ -76,6 +82,8 @@ suspend fun updateAllHorizonWidgets(context: Context) {
             }
         }
     }
+    runCatching { TransparentForecastWidgetReceiver.updateAll(context) }
+    runCatching { TransparentCompactWidgetReceiver.updateAll(context) }
 }
 
 private fun WeatherCondition.toEmoji(): String = when (this) {
@@ -85,6 +93,7 @@ private fun WeatherCondition.toEmoji(): String = when (this) {
     WeatherCondition.RAINY -> "🌧️"
     WeatherCondition.THUNDERSTORM -> "⛈️"
     WeatherCondition.SNOWY -> "❄️"
+    WeatherCondition.FOGGY -> "🌫️"
     WeatherCondition.CLEAR_NIGHT -> "🌙"
 }
 
@@ -95,6 +104,7 @@ private fun WeatherCondition.toCardBgRes(): Int = when (this) {
     WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
     WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
     WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
+    WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy
     WeatherCondition.CLEAR_NIGHT -> R.drawable.widget_bg_night
 }
 
@@ -102,6 +112,7 @@ private fun WeatherCondition.toCardBgRes(): Int = when (this) {
  * Widget 2: Minimal Frosted Pill (4x1 / 2x2)
  */
 class MinimalPillWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -171,6 +182,7 @@ class MinimalPillWidgetReceiver : GlanceAppWidgetReceiver() {
  * Widget 3: Editorial Clock + Weather (4x2)
  */
 class ClockWeatherWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -270,6 +282,7 @@ class ClockWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
  * Widget 4: Split Radar & Alerts (4x2)
  */
 class RadarAlertsWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -353,297 +366,130 @@ class RadarAlertsWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /**
- * Widget 5: Transparent Full-Info Forecast (4x3) — inspired by the user's transparent wallpaper screenshot
+ * Widget 5: Transparent Full-Info Forecast (4x3) — Native AppWidgetProvider + TextClock
+ * Instant rendering on Pixel Launcher, truly transparent background, live ticking clock.
  */
-class TransparentForecastWidget : GlanceAppWidget() {
-    override val stateDefinition = PreferencesGlanceStateDefinition
+class TransparentForecastWidgetReceiver : AppWidgetProvider() {
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val rev = currentState<Preferences>()[WIDGET_REVISION_KEY] ?: 0L
-            val ctx = LocalContext.current
-            val snapshot = WeatherPreferences.loadWidgetSnapshot(ctx)
-            val unit = WeatherPreferences.loadTempUnit(ctx)
-            GlanceTheme {
-                TransparentForecastContent(snapshot, unit, rev)
-            }
-        }
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val views = buildTransparentRemoteViews(context, includeDaily = true)
+        appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
     }
 
-    @Composable
-    private fun TransparentForecastContent(snapshot: WeatherSnapshot, unit: TempUnit, @Suppress("UNUSED_PARAMETER") rev: Long) {
-        val now = LocalDateTime.now()
-        val timeText = now.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
-        val dateText = now.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
-        val white = ColorProvider(Color.White)
-        val softWhite = ColorProvider(Color(0xE6FFFFFF))
-        val highCoral = ColorProvider(Color(0xFFFF6B57))
-        val lowBlue = ColorProvider(Color(0xFF58A6FF))
-        val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
-        val rainMm = snapshot.hourly.firstOrNull()?.precipMm ?: 0f
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val views = buildTransparentRemoteViews(context, includeDaily = true)
+        appWidgetManager.updateAppWidget(appWidgetId, views)
+    }
 
-        Column(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .clickable(actionStartActivity<MainActivity>())
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.Vertical.CenterVertically,
-        ) {
-            // Top section: Clock + Location + Stats (Left) | Icon + Temp + Sun times (Right)
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Vertical.Top,
-            ) {
-                Column(modifier = GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = timeText,
-                        style = TextStyle(color = white, fontSize = 30.sp, fontWeight = FontWeight.Normal),
-                        maxLines = 1,
-                    )
-                    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
-                    Text(
-                        text = "➤ $fullLoc",
-                        style = TextStyle(color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = dateText,
-                        style = TextStyle(color = softWhite, fontSize = 11.sp),
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = snapshot.condition.label,
-                        style = TextStyle(color = softWhite, fontSize = 12.sp),
-                        maxLines = 1,
-                    )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = "💨 ${snapshot.windCompass}",
-                                style = TextStyle(color = softWhite, fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = "${snapshot.windKmh}–${snapshot.windGustsKmh} km/h",
-                                style = TextStyle(color = softWhite, fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                        }
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = "☂ $rainChance%",
-                                style = TextStyle(color = ColorProvider(Color(0xFF81D4FA)), fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = String.format(Locale.US, "%.1f mm", rainMm),
-                                style = TextStyle(color = softWhite, fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = GlanceModifier.width(8.dp))
-
-                Column(horizontalAlignment = Alignment.Horizontal.End) {
-                    Text(
-                        text = snapshot.condition.toEmoji(),
-                        style = TextStyle(fontSize = 34.sp),
-                    )
-                    Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                        Text(
-                            text = "${snapshot.tempC.formatTemp(unit)}°",
-                            style = TextStyle(color = white, fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                        )
-                        Spacer(modifier = GlanceModifier.width(6.dp))
-                        Column {
-                            Text(
-                                text = "↑ ${snapshot.sunriseLabel}",
-                                style = TextStyle(color = ColorProvider(Color(0xFFFFE082)), fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                            Text(
-                                text = "↓ ${snapshot.sunsetLabel}",
-                                style = TextStyle(color = ColorProvider(Color(0xFFFFAB91)), fontSize = 10.sp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°",
-                        style = TextStyle(color = softWhite, fontSize = 11.sp),
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            Spacer(modifier = GlanceModifier.height(10.dp))
-
-            // Bottom 6-day horizontal forecast strip (red highs, blue lows)
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
-            ) {
-                snapshot.daily.take(6).forEach { day ->
-                    Column(
-                        modifier = GlanceModifier.defaultWeight(),
-                        horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = day.dayLabel.uppercase(Locale.US).take(3),
-                            style = TextStyle(color = softWhite, fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = day.condition.toEmoji(),
-                            style = TextStyle(fontSize = 18.sp),
-                        )
-                        Text(
-                            text = "${day.highC.formatTemp(unit)}°",
-                            style = TextStyle(color = highCoral, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "${day.lowC.formatTemp(unit)}°",
-                            style = TextStyle(color = lowBlue, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+    companion object {
+        fun updateAll(context: Context) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, TransparentForecastWidgetReceiver::class.java))
+            if (ids.isEmpty()) return
+            val views = buildTransparentRemoteViews(context, includeDaily = true)
+            ids.forEach { id -> mgr.updateAppWidget(id, views) }
         }
     }
-}
-
-class TransparentForecastWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = TransparentForecastWidget()
 }
 
 /**
- * Widget 6: Transparent Compact (4x2) — clean clock, location, date, condition, wind, rain, sun & feels like over wallpaper
+ * Widget 6: Transparent Compact (4x2) — Native AppWidgetProvider + TextClock
+ * Instant rendering on Pixel Launcher, truly transparent background, live ticking clock.
  */
-class TransparentCompactWidget : GlanceAppWidget() {
-    override val stateDefinition = PreferencesGlanceStateDefinition
+class TransparentCompactWidgetReceiver : AppWidgetProvider() {
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val rev = currentState<Preferences>()[WIDGET_REVISION_KEY] ?: 0L
-            val ctx = LocalContext.current
-            val snapshot = WeatherPreferences.loadWidgetSnapshot(ctx)
-            val unit = WeatherPreferences.loadTempUnit(ctx)
-            GlanceTheme {
-                TransparentCompactContent(snapshot, unit, rev)
-            }
-        }
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val views = buildTransparentRemoteViews(context, includeDaily = false)
+        appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
     }
 
-    @Composable
-    private fun TransparentCompactContent(snapshot: WeatherSnapshot, unit: TempUnit, @Suppress("UNUSED_PARAMETER") rev: Long) {
-        val now = LocalDateTime.now()
-        val timeText = now.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
-        val dateText = now.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
-        val white = ColorProvider(Color.White)
-        val softWhite = ColorProvider(Color(0xE6FFFFFF))
-        val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
-        val rainMm = snapshot.hourly.firstOrNull()?.precipMm ?: 0f
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val views = buildTransparentRemoteViews(context, includeDaily = false)
+        appWidgetManager.updateAppWidget(appWidgetId, views)
+    }
 
-        Row(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .clickable(actionStartActivity<MainActivity>())
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Vertical.CenterVertically,
-        ) {
-            Column(modifier = GlanceModifier.defaultWeight()) {
-                Text(
-                    text = timeText,
-                    style = TextStyle(color = white, fontSize = 32.sp, fontWeight = FontWeight.Normal),
-                    maxLines = 1,
-                )
-                val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
-                Text(
-                    text = "➤ $fullLoc",
-                    style = TextStyle(color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                )
-                Text(
-                    text = dateText,
-                    style = TextStyle(color = softWhite, fontSize = 11.sp),
-                    maxLines = 1,
-                )
-                Text(
-                    text = snapshot.condition.label,
-                    style = TextStyle(color = softWhite, fontSize = 12.sp),
-                    maxLines = 1,
-                )
-                Spacer(modifier = GlanceModifier.height(6.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "💨 ${snapshot.windCompass}",
-                            style = TextStyle(color = softWhite, fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "${snapshot.windKmh}–${snapshot.windGustsKmh} km/h",
-                            style = TextStyle(color = softWhite, fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                    }
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        Text(
-                            text = "☂ $rainChance%",
-                            style = TextStyle(color = ColorProvider(Color(0xFF81D4FA)), fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%.1f mm", rainMm),
-                            style = TextStyle(color = softWhite, fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = GlanceModifier.width(8.dp))
-
-            Column(horizontalAlignment = Alignment.Horizontal.End) {
-                Text(
-                    text = snapshot.condition.toEmoji(),
-                    style = TextStyle(fontSize = 36.sp),
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
-                Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                    Text(
-                        text = "${snapshot.tempC.formatTemp(unit)}°",
-                        style = TextStyle(color = white, fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                    )
-                    Spacer(modifier = GlanceModifier.width(6.dp))
-                    Column {
-                        Text(
-                            text = "↑ ${snapshot.sunriseLabel}",
-                            style = TextStyle(color = ColorProvider(Color(0xFFFFE082)), fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "↓ ${snapshot.sunsetLabel}",
-                            style = TextStyle(color = ColorProvider(Color(0xFFFFAB91)), fontSize = 10.sp),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Text(
-                    text = "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°",
-                    style = TextStyle(color = softWhite, fontSize = 11.sp),
-                    maxLines = 1,
-                )
-            }
+    companion object {
+        fun updateAll(context: Context) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, TransparentCompactWidgetReceiver::class.java))
+            if (ids.isEmpty()) return
+            val views = buildTransparentRemoteViews(context, includeDaily = false)
+            ids.forEach { id -> mgr.updateAppWidget(id, views) }
         }
     }
 }
 
-class TransparentCompactWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = TransparentCompactWidget()
+private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean): RemoteViews {
+    val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
+    val unit = WeatherPreferences.loadTempUnit(context)
+    val layoutId = if (includeDaily) {
+        R.layout.widget_transparent_forecast_live
+    } else {
+        R.layout.widget_transparent_compact_live
+    }
+    val views = RemoteViews(context.packageName, layoutId)
+
+    val launchIntent = Intent(context, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    }
+    val pendingIntent = PendingIntent.getActivity(
+        context,
+        if (includeDaily) 105 else 106,
+        launchIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
+    val dateText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
+    val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
+    val rainMm = snapshot.hourly.firstOrNull()?.precipMm ?: 0f
+
+    views.setTextViewText(R.id.widget_location, "➤ $fullLoc")
+    views.setTextViewText(R.id.widget_date, dateText)
+    views.setTextViewText(R.id.widget_condition, snapshot.condition.label)
+    views.setTextViewText(R.id.widget_wind, "💨 ${snapshot.windCompass}\n${snapshot.windKmh}–${snapshot.windGustsKmh} km/h")
+    views.setTextViewText(R.id.widget_rain, "☂ $rainChance%\n${String.format(Locale.US, "%.1f mm", rainMm)}")
+    views.setTextViewText(R.id.widget_icon, snapshot.condition.toEmoji())
+    views.setTextViewText(R.id.widget_temp, "${snapshot.tempC.formatTemp(unit)}°")
+    views.setTextViewText(R.id.widget_sun, "↑ ${snapshot.sunriseLabel}\n↓ ${snapshot.sunsetLabel}")
+    views.setTextViewText(R.id.widget_feels, "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°")
+
+    if (includeDaily) {
+        val dayIds = listOf(
+            listOf(R.id.d0_name, R.id.d0_icon, R.id.d0_high, R.id.d0_low),
+            listOf(R.id.d1_name, R.id.d1_icon, R.id.d1_high, R.id.d1_low),
+            listOf(R.id.d2_name, R.id.d2_icon, R.id.d2_high, R.id.d2_low),
+            listOf(R.id.d3_name, R.id.d3_icon, R.id.d3_high, R.id.d3_low),
+            listOf(R.id.d4_name, R.id.d4_icon, R.id.d4_high, R.id.d4_low),
+            listOf(R.id.d5_name, R.id.d5_icon, R.id.d5_high, R.id.d5_low),
+        )
+        val todayShort = java.time.LocalDate.now().dayOfWeek.getDisplayName(
+            java.time.format.TextStyle.SHORT,
+            Locale.US,
+        ).uppercase(Locale.US)
+        snapshot.daily.take(6).forEachIndexed { idx, day ->
+            val ids = dayIds[idx]
+            val label = if (day.dayLabel.equals("Today", ignoreCase = true)) {
+                todayShort
+            } else {
+                day.dayLabel.uppercase(Locale.US).take(3)
+            }
+            views.setTextViewText(ids[0], label)
+            views.setTextViewText(ids[1], day.condition.toEmoji())
+            views.setTextViewText(ids[2], "${day.highC.formatTemp(unit)}°")
+            views.setTextViewText(ids[3], "${day.lowC.formatTemp(unit)}°")
+        }
+    }
+    return views
 }

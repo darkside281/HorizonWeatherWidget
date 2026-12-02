@@ -23,6 +23,7 @@ object WeatherPreferences {
     private const val KEY_LOCATION_MODE = "location_mode"
     private const val KEY_TEMP_UNIT = "temp_unit"
     private const val KEY_REFRESH_INTERVAL_MIN = "refresh_interval_minutes"
+    private const val KEY_DEV_ANIM_BAR = "dev_animation_bar_enabled"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -137,5 +138,17 @@ object WeatherPreferences {
     fun loadRefreshIntervalMinutes(context: Context): Int {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_REFRESH_INTERVAL_MIN, 30)
+    }
+
+    fun saveDevAnimationBarEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DEV_ANIM_BAR, enabled)
+            .apply()
+    }
+
+    fun loadDevAnimationBarEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DEV_ANIM_BAR, false)
     }
 }

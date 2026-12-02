@@ -360,26 +360,44 @@ fun DailyForecastCard(
                     Text(
                         text = day.dayLabel,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.width(56.dp),
+                        modifier = Modifier.width(46.dp),
                     )
-                    WeatherGlyph(condition = day.condition, size = 22.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    WeatherGlyph(condition = day.condition, size = 20.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "${day.precipChance}%",
                         color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
-                        fontSize = 12.sp,
-                        modifier = Modifier.width(36.dp),
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(30.dp),
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.width(68.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Air,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.65f),
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "${day.windKmh} ${day.windCompass}",
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                        )
+                    }
                     Text(
                         text = "${day.lowC.formatTemp(unit)}°",
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 13.sp,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.width(34.dp),
+                        modifier = Modifier.width(30.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     // Temperature range bar
                     Box(
                         modifier = Modifier
@@ -403,14 +421,14 @@ fun DailyForecastCard(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "${day.highC.formatTemp(unit)}°",
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.width(34.dp),
+                        modifier = Modifier.width(30.dp),
                     )
                 }
             }
@@ -649,6 +667,11 @@ fun WeatherGlyph(
                 drawCircle(Color.White, w * 0.06f, Offset(w * 0.34f, h * 0.78f))
                 drawCircle(Color.White, w * 0.06f, Offset(w * 0.52f, h * 0.84f))
                 drawCircle(Color.White, w * 0.06f, Offset(w * 0.68f, h * 0.78f))
+            }
+            WeatherCondition.FOGGY -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.40f), Color(0xFFE6F0F7))
+                drawLine(Color(0xCCD6E8F5), Offset(w * 0.20f, h * 0.68f), Offset(w * 0.80f, h * 0.68f), w * 0.08f, StrokeCap.Round)
+                drawLine(Color(0xA6D6E8F5), Offset(w * 0.28f, h * 0.82f), Offset(w * 0.72f, h * 0.82f), w * 0.08f, StrokeCap.Round)
             }
         }
     }
