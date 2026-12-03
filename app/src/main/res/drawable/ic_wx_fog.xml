@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Fluffy soft cloud -->
+    <path
+        android:fillColor="#F0EBF3FA"
+        android:pathData="M14,27 C9.8,27 7,24.2 7,20.8 C7,17.7 9.4,15.2 12.5,15 C14.1,10.6 18.2,8 22.8,8 C28.6,8 33.1,12 33.9,17.2 C37.2,17.6 39.8,20.2 39.8,23.2 C39.8,25.5 37.6,27 34.8,27 Z" />
+    <!-- 3 clean floating mist bars (no square box) -->
+    <path
+        android:pathData="M9,32 L37,32"
+        android:strokeColor="#D9D8ECFA"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M13,37.5 L33,37.5"
+        android:strokeColor="#B8C7E2F5"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M17,42.5 L29,42.5"
+        android:strokeColor="#8CB8D8EE"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round" />
+</vector>

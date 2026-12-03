@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -86,15 +88,15 @@ suspend fun updateAllHorizonWidgets(context: Context) {
     runCatching { TransparentCompactWidgetReceiver.updateAll(context) }
 }
 
-private fun WeatherCondition.toEmoji(): String = when (this) {
-    WeatherCondition.SUNNY -> "☀️"
-    WeatherCondition.MOSTLY_CLOUDY -> "⛅"
-    WeatherCondition.GOLDEN_HOUR -> "🌇"
-    WeatherCondition.RAINY -> "🌧️"
-    WeatherCondition.THUNDERSTORM -> "⛈️"
-    WeatherCondition.SNOWY -> "❄️"
-    WeatherCondition.FOGGY -> "🌫️"
-    WeatherCondition.CLEAR_NIGHT -> "🌙"
+private fun WeatherCondition.toIconRes(): Int = when (this) {
+    WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
+    WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
+    WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
+    WeatherCondition.RAINY -> R.drawable.ic_wx_rain
+    WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
+    WeatherCondition.SNOWY -> R.drawable.ic_wx_snow
+    WeatherCondition.FOGGY -> R.drawable.ic_wx_fog
+    WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wx_night
 }
 
 private fun WeatherCondition.toCardBgRes(): Int = when (this) {
@@ -121,14 +123,15 @@ class MinimalPillWidget : GlanceAppWidget() {
             val ctx = LocalContext.current
             val snapshot = WeatherPreferences.loadWidgetSnapshot(ctx)
             val unit = WeatherPreferences.loadTempUnit(ctx)
+            val scale = WeatherPreferences.loadWidgetTextScale(ctx)
             GlanceTheme {
-                MinimalPillContent(snapshot, unit, rev)
+                MinimalPillContent(snapshot, unit, scale, rev)
             }
         }
     }
 
     @Composable
-    private fun MinimalPillContent(snapshot: WeatherSnapshot, unit: TempUnit, @Suppress("UNUSED_PARAMETER") rev: Long) {
+    private fun MinimalPillContent(snapshot: WeatherSnapshot, unit: TempUnit, scale: Float, @Suppress("UNUSED_PARAMETER") rev: Long) {
         val white = ColorProvider(Color.White)
         val muted = ColorProvider(Color(0xCCFFFFFF))
         val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
@@ -141,33 +144,34 @@ class MinimalPillWidget : GlanceAppWidget() {
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
-            Text(
-                text = snapshot.condition.toEmoji(),
-                style = TextStyle(fontSize = 26.sp),
+            Image(
+                provider = ImageProvider(snapshot.condition.toIconRes()),
+                contentDescription = snapshot.condition.label,
+                modifier = GlanceModifier.width((34f * scale).dp).height((34f * scale).dp),
             )
             Spacer(modifier = GlanceModifier.width(10.dp))
             Text(
                 text = "${snapshot.tempC.formatTemp(unit)}°",
-                style = TextStyle(color = white, fontSize = 30.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(color = white, fontSize = (30f * scale).sp, fontWeight = FontWeight.Bold),
             )
             Spacer(modifier = GlanceModifier.width(12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
                 Text(
                     text = snapshot.locationName,
-                    style = TextStyle(color = white, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = white, fontSize = (14f * scale).sp, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
                 Text(
                     text = "↑${snapshot.highC.formatTemp(unit)}°  ↓${snapshot.lowC.formatTemp(unit)}°",
-                    style = TextStyle(color = muted, fontSize = 11.sp),
+                    style = TextStyle(color = muted, fontSize = (11f * scale).sp),
                     maxLines = 1,
                 )
             }
             Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
-                Text(text = "💧", style = TextStyle(fontSize = 13.sp))
+                Text(text = "💧", style = TextStyle(fontSize = (13f * scale).sp))
                 Text(
                     text = "$rainChance%",
-                    style = TextStyle(color = ColorProvider(Color(0xFFB3E5FC)), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = ColorProvider(Color(0xFFB3E5FC)), fontSize = (12f * scale).sp, fontWeight = FontWeight.Bold),
                 )
             }
         }
@@ -191,14 +195,22 @@ class ClockWeatherWidget : GlanceAppWidget() {
             val ctx = LocalContext.current
             val snapshot = WeatherPreferences.loadWidgetSnapshot(ctx)
             val unit = WeatherPreferences.loadTempUnit(ctx)
+            val showClock = WeatherPreferences.loadWidgetShowClock(ctx)
+            val scale = WeatherPreferences.loadWidgetTextScale(ctx)
             GlanceTheme {
-                ClockWeatherContent(snapshot, unit, rev)
+                ClockWeatherContent(snapshot, unit, showClock, scale, rev)
             }
         }
     }
 
     @Composable
-    private fun ClockWeatherContent(snapshot: WeatherSnapshot, unit: TempUnit, @Suppress("UNUSED_PARAMETER") rev: Long) {
+    private fun ClockWeatherContent(
+        snapshot: WeatherSnapshot,
+        unit: TempUnit,
+        showClock: Boolean,
+        scale: Float,
+        @Suppress("UNUSED_PARAMETER") rev: Long,
+    ) {
         val now = LocalDateTime.now()
         val timeText = now.format(DateTimeFormatter.ofPattern("h:mm", Locale.US))
         val dateText = now.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
@@ -218,21 +230,30 @@ class ClockWeatherWidget : GlanceAppWidget() {
                 horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
                 verticalAlignment = Alignment.Vertical.CenterVertically,
             ) {
-                Text(
-                    text = timeText,
-                    style = TextStyle(color = white, fontSize = 38.sp, fontWeight = FontWeight.Normal),
-                    maxLines = 1,
-                )
-                Spacer(modifier = GlanceModifier.height(2.dp))
+                if (showClock) {
+                    Text(
+                        text = timeText,
+                        style = TextStyle(color = white, fontSize = (36f * scale).sp, fontWeight = FontWeight.Normal),
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = GlanceModifier.height(2.dp))
+                } else {
+                    Text(
+                        text = snapshot.condition.label,
+                        style = TextStyle(color = white, fontSize = (18f * scale).sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                }
                 Text(
                     text = dateText,
-                    style = TextStyle(color = muted, fontSize = 13.sp),
+                    style = TextStyle(color = muted, fontSize = (13f * scale).sp),
                     maxLines = 1,
                 )
                 Spacer(modifier = GlanceModifier.height(4.dp))
                 Text(
                     text = snapshot.locationName,
-                    style = TextStyle(color = ColorProvider(Color(0xFF90CAF9)), fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = ColorProvider(Color(0xFF90CAF9)), fontSize = (12f * scale).sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
             }
@@ -250,11 +271,11 @@ class ClockWeatherWidget : GlanceAppWidget() {
             ) {
                 Text(
                     text = "${snapshot.tempC.formatTemp(unit)}°",
-                    style = TextStyle(color = white, fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = white, fontSize = (30f * scale).sp, fontWeight = FontWeight.Bold),
                 )
                 Text(
                     text = "Sunset ${snapshot.sunsetLabel}",
-                    style = TextStyle(color = muted, fontSize = 10.sp),
+                    style = TextStyle(color = muted, fontSize = (10f * scale).sp),
                     maxLines = 1,
                 )
                 Spacer(modifier = GlanceModifier.height(6.dp))
@@ -265,7 +286,7 @@ class ClockWeatherWidget : GlanceAppWidget() {
                 ) {
                     Text(
                         text = "${snapshot.aqiLabel} AQI",
-                        style = TextStyle(color = ColorProvider(Color(0xFF0A2212)), fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = ColorProvider(Color(0xFF0A2212)), fontSize = (10f * scale).sp, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                     )
                 }
@@ -432,6 +453,8 @@ class TransparentCompactWidgetReceiver : AppWidgetProvider() {
 private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val showClock = WeatherPreferences.loadWidgetShowClock(context)
+    val scale = WeatherPreferences.loadWidgetTextScale(context)
     val layoutId = if (includeDaily) {
         R.layout.widget_transparent_forecast_live
     } else {
@@ -450,6 +473,18 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
     )
     views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
+    // Clock visibility & dynamic text sizing
+    views.setViewVisibility(R.id.widget_clock, if (showClock) View.VISIBLE else View.GONE)
+    views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, 32f * scale)
+    views.setTextViewTextSize(R.id.widget_location, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+    views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_SP, 11f * scale)
+    views.setTextViewTextSize(R.id.widget_condition, TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+    views.setTextViewTextSize(R.id.widget_wind, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+    views.setTextViewTextSize(R.id.widget_rain, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+    views.setTextViewTextSize(R.id.widget_temp, TypedValue.COMPLEX_UNIT_SP, 26f * scale)
+    views.setTextViewTextSize(R.id.widget_sun, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+    views.setTextViewTextSize(R.id.widget_feels, TypedValue.COMPLEX_UNIT_SP, 11f * scale)
+
     val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
     val dateText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.US))
     val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
@@ -460,7 +495,7 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
     views.setTextViewText(R.id.widget_condition, snapshot.condition.label)
     views.setTextViewText(R.id.widget_wind, "💨 ${snapshot.windCompass}\n${snapshot.windKmh}–${snapshot.windGustsKmh} km/h")
     views.setTextViewText(R.id.widget_rain, "☂ $rainChance%\n${String.format(Locale.US, "%.1f mm", rainMm)}")
-    views.setTextViewText(R.id.widget_icon, snapshot.condition.toEmoji())
+    views.setImageViewResource(R.id.widget_icon, snapshot.condition.toIconRes())
     views.setTextViewText(R.id.widget_temp, "${snapshot.tempC.formatTemp(unit)}°")
     views.setTextViewText(R.id.widget_sun, "↑ ${snapshot.sunriseLabel}\n↓ ${snapshot.sunsetLabel}")
     views.setTextViewText(R.id.widget_feels, "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°")
@@ -486,9 +521,12 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
                 day.dayLabel.uppercase(Locale.US).take(3)
             }
             views.setTextViewText(ids[0], label)
-            views.setTextViewText(ids[1], day.condition.toEmoji())
+            views.setImageViewResource(ids[1], day.condition.toIconRes())
             views.setTextViewText(ids[2], "${day.highC.formatTemp(unit)}°")
             views.setTextViewText(ids[3], "${day.lowC.formatTemp(unit)}°")
+            views.setTextViewTextSize(ids[0], TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+            views.setTextViewTextSize(ids[2], TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+            views.setTextViewTextSize(ids[3], TypedValue.COMPLEX_UNIT_SP, 11f * scale)
         }
     }
     return views

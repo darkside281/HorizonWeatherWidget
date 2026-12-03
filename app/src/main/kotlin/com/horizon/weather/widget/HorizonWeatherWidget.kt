@@ -81,14 +81,15 @@ class HorizonWeatherWidget : GlanceAppWidget() {
             val ctx = LocalContext.current
             val snapshot = WeatherPreferences.loadWidgetSnapshot(ctx)
             val unit = WeatherPreferences.loadTempUnit(ctx)
+            val scale = WeatherPreferences.loadWidgetTextScale(ctx)
             GlanceTheme {
-                WidgetContent(snapshot = snapshot, unit = unit, rev = rev)
+                WidgetContent(snapshot = snapshot, unit = unit, scale = scale, rev = rev)
             }
         }
     }
 
     @Composable
-    private fun WidgetContent(snapshot: WeatherSnapshot, unit: TempUnit, @Suppress("UNUSED_PARAMETER") rev: Long) {
+    private fun WidgetContent(snapshot: WeatherSnapshot, unit: TempUnit, scale: Float, @Suppress("UNUSED_PARAMETER") rev: Long) {
         val size = LocalSize.current
         val isWide = size.width >= 260.dp
         val bgRes = snapshot.condition.toWidgetBackgroundRes()
@@ -110,19 +111,19 @@ class HorizonWeatherWidget : GlanceAppWidget() {
                 GlanceColumn(modifier = GlanceModifier.defaultWeight()) {
                     Text(
                         text = snapshot.locationName,
-                        style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = white, fontSize = (15f * scale).sp, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                     )
                     Text(
                         text = snapshot.condition.label,
-                        style = TextStyle(color = mutedWhite, fontSize = 12.sp),
+                        style = TextStyle(color = mutedWhite, fontSize = (12f * scale).sp),
                         maxLines = 1,
                     )
                 }
 
                 Text(
                     text = "↻",
-                    style = TextStyle(color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = white, fontSize = (16f * scale).sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier
                         .clickable(actionRunCallback<RefreshWidgetAction>())
                         .glancePadding(horizontal = 6.dp, vertical = 2.dp),
@@ -137,17 +138,17 @@ class HorizonWeatherWidget : GlanceAppWidget() {
             ) {
                 Text(
                     text = "${snapshot.tempC.formatTemp(unit)}°",
-                    style = TextStyle(color = white, fontSize = 40.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = white, fontSize = (38f * scale).sp, fontWeight = FontWeight.Bold),
                 )
                 GlanceSpacer(modifier = GlanceModifier.glanceWidth(10.dp))
                 GlanceColumn {
                     Text(
                         text = "↑${snapshot.highC.formatTemp(unit)}°  ↓${snapshot.lowC.formatTemp(unit)}°",
-                        style = TextStyle(color = white, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = white, fontSize = (12f * scale).sp, fontWeight = FontWeight.Medium),
                     )
                     Text(
                         text = "Feels ${snapshot.feelsLikeC.formatTemp(unit)}°",
-                        style = TextStyle(color = mutedWhite, fontSize = 11.sp),
+                        style = TextStyle(color = mutedWhite, fontSize = (11f * scale).sp),
                     )
                 }
             }

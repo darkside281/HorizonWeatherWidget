@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.horizon.weather.model.DailyPoint
 import com.horizon.weather.model.HourlyPoint
+import com.horizon.weather.model.SeasonalEvent
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
@@ -541,27 +542,77 @@ private fun MetricTile(
 fun DemoSceneSwitcherBar(
     isDemoMode: Boolean,
     activeCondition: WeatherCondition,
+    isNight: Boolean = false,
+    onToggleNight: (() -> Unit)? = null,
+    seasonalOverride: SeasonalEvent? = null,
+    onSelectSeasonal: ((SeasonalEvent?) -> Unit)? = null,
     onSelectLive: () -> Unit,
     onSelectDemo: (WeatherCondition) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SceneChip(
-            label = "Live",
-            selected = !isDemoMode,
-            onClick = onSelectLive,
-        )
-        WeatherCondition.entries.forEach { cond ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             SceneChip(
-                label = cond.shortLabel,
-                selected = isDemoMode && activeCondition == cond,
-                onClick = { onSelectDemo(cond) },
+                label = "Live",
+                selected = !isDemoMode,
+                onClick = onSelectLive,
             )
+            if (onToggleNight != null) {
+                SceneChip(
+                    label = if (isNight) "🌙 Night" else "☀ Day",
+                    selected = isNight,
+                    onClick = onToggleNight,
+                )
+            }
+            WeatherCondition.entries.forEach { cond ->
+                SceneChip(
+                    label = cond.shortLabel,
+                    selected = isDemoMode && activeCondition == cond,
+                    onClick = { onSelectDemo(cond) },
+                )
+            }
+        }
+        if (onSelectSeasonal != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SceneChip(
+                    label = "Auto Holiday",
+                    selected = seasonalOverride == null,
+                    onClick = { onSelectSeasonal(null) },
+                )
+                SceneChip(
+                    label = "None",
+                    selected = seasonalOverride == SeasonalEvent.NONE,
+                    onClick = { onSelectSeasonal(SeasonalEvent.NONE) },
+                )
+                SceneChip(
+                    label = "Christmas",
+                    selected = seasonalOverride == SeasonalEvent.CHRISTMAS,
+                    onClick = { onSelectSeasonal(SeasonalEvent.CHRISTMAS) },
+                )
+                SceneChip(
+                    label = "Halloween",
+                    selected = seasonalOverride == SeasonalEvent.HALLOWEEN,
+                    onClick = { onSelectSeasonal(SeasonalEvent.HALLOWEEN) },
+                )
+                SceneChip(
+                    label = "Easter",
+                    selected = seasonalOverride == SeasonalEvent.EASTER,
+                    onClick = { onSelectSeasonal(SeasonalEvent.EASTER) },
+                )
+            }
         }
     }
 }

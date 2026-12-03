@@ -1,6 +1,46 @@
 package com.horizon.weather.model
 
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+enum class SeasonalEvent(val label: String) {
+    NONE("Off"),
+    CHRISTMAS("Christmas"),
+    HALLOWEEN("Halloween"),
+    EASTER("Easter");
+
+    companion object {
+        fun forDate(date: LocalDate = LocalDate.now()): SeasonalEvent {
+            val month = date.monthValue
+            val day = date.dayOfMonth
+            if (month == 12 && day in 1..26) return CHRISTMAS
+            if (month == 10 && day in 15..31) return HALLOWEEN
+            val easter = computeEasterSunday(date.year)
+            if (!date.isBefore(easter.minusDays(7)) && !date.isAfter(easter.plusDays(1))) {
+                return EASTER
+            }
+            return NONE
+        }
+
+        private fun computeEasterSunday(year: Int): LocalDate {
+            val a = year % 19
+            val b = year / 100
+            val c = year % 100
+            val d = b / 4
+            val e = b % 4
+            val f = (b + 8) / 25
+            val g = (b - f + 1) / 3
+            val h = (19 * a + b - d - g + 15) % 30
+            val i = c / 4
+            val k = c % 4
+            val l = (32 + 2 * e + 2 * i - h - k) % 7
+            val m = (a + 11 * h + 22 * l) / 451
+            val month = (h + l - 7 * m + 114) / 31
+            val day = ((h + l - 7 * m + 114) % 31) + 1
+            return LocalDate.of(year, month, day)
+        }
+    }
+}
 
 @Serializable
 enum class WeatherCondition(val label: String, val shortLabel: String) {
@@ -80,6 +120,7 @@ data class WeatherSnapshot(
     val highC: Int,
     val lowC: Int,
     val condition: WeatherCondition,
+    val isDay: Boolean = true,
     val headline: String,
     val humidity: Int,
     val windKmh: Int,

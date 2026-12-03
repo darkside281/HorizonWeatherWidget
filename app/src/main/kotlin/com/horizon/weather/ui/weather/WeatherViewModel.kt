@@ -9,6 +9,7 @@ import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.OpenMeteoRepository
 import com.horizon.weather.data.WeatherPreferences
 import com.horizon.weather.model.SavedLocation
+import com.horizon.weather.model.SeasonalEvent
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
@@ -30,9 +31,14 @@ data class WeatherUiState(
     val demoCondition: WeatherCondition = WeatherCondition.MOSTLY_CLOUDY,
     val devAnimationBarEnabled: Boolean = false,
     val animationOverride: WeatherCondition? = null,
+    val isNightOverride: Boolean? = null,
+    val seasonalDecorEnabled: Boolean = true,
+    val seasonalOverride: SeasonalEvent? = null,
     val locationMode: LocationMode = LocationMode.AUTOMATIC,
     val widgetLocation: SavedLocation? = null,
     val refreshIntervalMinutes: Int = 30,
+    val widgetShowClock: Boolean = true,
+    val widgetTextScale: Float = 1.0f,
     val unit: TempUnit = TempUnit.CELSIUS,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
@@ -60,6 +66,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedWidgetLoc = WeatherPreferences.loadWidgetLocation(application)
         val savedInterval = WeatherPreferences.loadRefreshIntervalMinutes(application)
         val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
+        val savedSeasonalDecor = WeatherPreferences.loadSeasonalDecorEnabled(application)
+        val savedShowClock = WeatherPreferences.loadWidgetShowClock(application)
+        val savedTextScale = WeatherPreferences.loadWidgetTextScale(application)
 
         _uiState.update {
             it.copy(
@@ -70,6 +79,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 widgetLocation = savedWidgetLoc,
                 refreshIntervalMinutes = savedInterval,
                 devAnimationBarEnabled = savedDevBar,
+                seasonalDecorEnabled = savedSeasonalDecor,
+                widgetShowClock = savedShowClock,
+                widgetTextScale = savedTextScale,
                 isDemoMode = false,
             )
         }
@@ -110,12 +122,53 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 devAnimationBarEnabled = next,
                 animationOverride = if (next) it.animationOverride else null,
+                isNightOverride = if (next) it.isNightOverride else null,
+                seasonalOverride = if (next) it.seasonalOverride else null,
             )
         }
     }
 
+    fun toggleSeasonalDecor() {
+        val next = !_uiState.value.seasonalDecorEnabled
+        WeatherPreferences.saveSeasonalDecorEnabled(getApplication(), next)
+        _uiState.update { it.copy(seasonalDecorEnabled = next) }
+    }
+
+    fun setSeasonalOverride(event: SeasonalEvent?) {
+        _uiState.update { it.copy(seasonalOverride = event) }
+    }
+
     fun setAnimationOverride(condition: WeatherCondition?) {
-        _uiState.update { it.copy(animationOverride = condition) }
+        _uiState.update {
+            it.copy(
+                animationOverride = condition,
+                isNightOverride = if (condition == null) null else it.isNightOverride,
+            )
+        }
+    }
+
+    fun toggleNightOverride() {
+        _uiState.update { state ->
+            val currentIsNight = state.isNightOverride ?: !state.snapshot.isDay
+            state.copy(isNightOverride = !currentIsNight)
+        }
+    }
+
+    fun toggleWidgetShowClock() {
+        val next = !_uiState.value.widgetShowClock
+        WeatherPreferences.saveWidgetShowClock(getApplication(), next)
+        _uiState.update { it.copy(widgetShowClock = next) }
+        viewModelScope.launch {
+            updateAllHorizonWidgets(getApplication())
+        }
+    }
+
+    fun setWidgetTextScale(scale: Float) {
+        WeatherPreferences.saveWidgetTextScale(getApplication(), scale)
+        _uiState.update { it.copy(widgetTextScale = scale) }
+        viewModelScope.launch {
+            updateAllHorizonWidgets(getApplication())
+        }
     }
 
     fun setWidgetLocation(location: SavedLocation?) {

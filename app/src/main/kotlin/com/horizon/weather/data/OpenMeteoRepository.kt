@@ -212,6 +212,7 @@ class OpenMeteoRepository {
             highC = highC,
             lowC = lowC,
             condition = currentCondition,
+            isDay = dto.current.isDay == 1,
             headline = "${currentCondition.label}. High ${highC}°C, low ${lowC}°C.",
             humidity = dto.current.humidity,
             windKmh = dto.current.windSpeed.roundToInt(),

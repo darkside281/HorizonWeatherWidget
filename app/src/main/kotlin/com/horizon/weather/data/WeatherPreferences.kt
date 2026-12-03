@@ -24,6 +24,9 @@ object WeatherPreferences {
     private const val KEY_TEMP_UNIT = "temp_unit"
     private const val KEY_REFRESH_INTERVAL_MIN = "refresh_interval_minutes"
     private const val KEY_DEV_ANIM_BAR = "dev_animation_bar_enabled"
+    private const val KEY_WIDGET_SHOW_CLOCK = "widget_show_clock"
+    private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
+    private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -150,5 +153,44 @@ object WeatherPreferences {
     fun loadDevAnimationBarEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_DEV_ANIM_BAR, false)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveWidgetShowClock(context: Context, show: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_WIDGET_SHOW_CLOCK, show)
+            .commit()
+    }
+
+    fun loadWidgetShowClock(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_WIDGET_SHOW_CLOCK, true)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveWidgetTextScale(context: Context, scale: Float) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_WIDGET_TEXT_SCALE, scale)
+            .commit()
+    }
+
+    fun loadWidgetTextScale(context: Context): Float {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_WIDGET_TEXT_SCALE, 1.0f)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun saveSeasonalDecorEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SEASONAL_DECOR, enabled)
+            .commit()
+    }
+
+    fun loadSeasonalDecorEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SEASONAL_DECOR, true)
     }
 }

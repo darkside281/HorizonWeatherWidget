@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +80,7 @@ import com.horizon.weather.data.GitHubUpdateChecker
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.UpdateCheckResult
 import com.horizon.weather.model.SavedLocation
+import com.horizon.weather.model.SeasonalEvent
 import kotlinx.coroutines.launch
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
@@ -135,7 +138,12 @@ fun WeatherScreen(
         onSelectWidgetLocation = viewModel::setWidgetLocation,
         onSelectRefreshInterval = viewModel::setRefreshInterval,
         onToggleDevAnimationBar = viewModel::toggleDevAnimationBar,
+        onToggleSeasonalDecor = viewModel::toggleSeasonalDecor,
         onSetAnimationOverride = viewModel::setAnimationOverride,
+        onToggleNightOverride = viewModel::toggleNightOverride,
+        onSetSeasonalOverride = viewModel::setSeasonalOverride,
+        onToggleWidgetShowClock = viewModel::toggleWidgetShowClock,
+        onSetWidgetTextScale = viewModel::setWidgetTextScale,
         onSelectLocation = viewModel::selectSavedLocation,
         onRemoveSavedLocation = viewModel::removeSavedLocation,
         onOpenSearch = viewModel::openSearch,
@@ -160,7 +168,12 @@ fun WeatherScreenContent(
     onSelectWidgetLocation: (SavedLocation?) -> Unit = {},
     onSelectRefreshInterval: (Int) -> Unit = {},
     onToggleDevAnimationBar: () -> Unit = {},
+    onToggleSeasonalDecor: () -> Unit = {},
     onSetAnimationOverride: (WeatherCondition?) -> Unit = {},
+    onToggleNightOverride: () -> Unit = {},
+    onSetSeasonalOverride: (SeasonalEvent?) -> Unit = {},
+    onToggleWidgetShowClock: () -> Unit = {},
+    onSetWidgetTextScale: (Float) -> Unit = {},
     onSelectLocation: (Int) -> Unit,
     onRemoveSavedLocation: (Int) -> Unit = {},
     onOpenSearch: () -> Unit,
@@ -171,9 +184,28 @@ fun WeatherScreenContent(
 ) {
     val snapshot = state.snapshot
     val visualCondition = state.animationOverride ?: snapshot.condition
-    val palette = visualCondition.toPalette()
+    val visualIsDay = when {
+        state.isNightOverride != null -> !state.isNightOverride
+        visualCondition == WeatherCondition.CLEAR_NIGHT -> false
+        visualCondition == WeatherCondition.SUNNY || visualCondition == WeatherCondition.GOLDEN_HOUR -> true
+        else -> snapshot.isDay
+    }
+    val palette = visualCondition.toPalette(isDay = visualIsDay)
+    val autoSeasonalEvent = remember { SeasonalEvent.forDate() }
+    val activeSeasonalEvent = state.seasonalOverride
+        ?: if (state.seasonalDecorEnabled) autoSeasonalEvent else SeasonalEvent.NONE
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scrollBackdropAlpha by remember {
+        derivedStateOf {
+            when (listState.firstVisibleItemIndex) {
+                0 -> (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 0.35f)
+                1 -> (0.35f + (listState.firstVisibleItemScrollOffset / 280f) * 0.65f).coerceIn(0.35f, 1f)
+                else -> 1f
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -186,17 +218,38 @@ fun WeatherScreenContent(
                 )
             )
     ) {
-        // Full-bleed illustrated landscape in the upper portion
+        // Full-bleed illustrated landscape in the upper portion (with subtle depth parallax on scroll)
         IllustratedLandscapeCanvas(
             condition = visualCondition,
             palette = palette,
+            isDay = visualIsDay,
+            moonPhaseName = snapshot.moonPhaseName,
+            moonIllumination = snapshot.moonIllumination,
+            scrollProgress = scrollBackdropAlpha,
+            seasonalEvent = activeSeasonalEvent,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(490.dp),
         )
 
+        // Smooth scroll-driven backdrop scrim so cards stay crisp and readable when scrolling down
+        if (scrollBackdropAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to palette.lowerBackdropTop.copy(alpha = scrollBackdropAlpha * 0.92f),
+                            0.55f to palette.lowerBackdropTop.copy(alpha = scrollBackdropAlpha * 0.96f),
+                            1.0f to palette.lowerBackdropBottom.copy(alpha = scrollBackdropAlpha * 0.98f),
+                        )
+                    )
+            )
+        }
+
         // Scrollable foreground content
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -410,6 +463,10 @@ fun WeatherScreenContent(
                     DemoSceneSwitcherBar(
                         isDemoMode = state.animationOverride != null,
                         activeCondition = state.animationOverride ?: snapshot.condition,
+                        isNight = !visualIsDay,
+                        onToggleNight = onToggleNightOverride,
+                        seasonalOverride = state.seasonalOverride,
+                        onSelectSeasonal = onSetSeasonalOverride,
                         onSelectLive = { onSetAnimationOverride(null) },
                         onSelectDemo = { cond -> onSetAnimationOverride(cond) },
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -534,14 +591,20 @@ fun WeatherScreenContent(
                 locationMode = state.locationMode,
                 widgetLocation = state.widgetLocation,
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
+                seasonalDecorEnabled = state.seasonalDecorEnabled,
                 devAnimationBarEnabled = state.devAnimationBarEnabled,
+                widgetShowClock = state.widgetShowClock,
+                widgetTextScale = state.widgetTextScale,
                 unit = state.unit,
                 savedLocations = state.savedLocations,
                 selectedIndex = state.selectedLocationIndex,
                 onSelectLocationMode = onSelectLocationMode,
                 onSelectWidgetLocation = onSelectWidgetLocation,
                 onSelectRefreshInterval = onSelectRefreshInterval,
+                onToggleSeasonalDecor = onToggleSeasonalDecor,
                 onToggleDevAnimationBar = onToggleDevAnimationBar,
+                onToggleWidgetShowClock = onToggleWidgetShowClock,
+                onSetWidgetTextScale = onSetWidgetTextScale,
                 onOpenManualInput = {
                     onCloseOptions()
                     onOpenSearch()
@@ -650,14 +713,20 @@ private fun WeatherOptionsDialog(
     locationMode: LocationMode,
     widgetLocation: SavedLocation?,
     refreshIntervalMinutes: Int,
+    seasonalDecorEnabled: Boolean,
     devAnimationBarEnabled: Boolean,
+    widgetShowClock: Boolean,
+    widgetTextScale: Float,
     unit: TempUnit,
     savedLocations: List<SavedLocation>,
     selectedIndex: Int,
     onSelectLocationMode: (LocationMode) -> Unit,
     onSelectWidgetLocation: (SavedLocation?) -> Unit,
     onSelectRefreshInterval: (Int) -> Unit,
+    onToggleSeasonalDecor: () -> Unit,
     onToggleDevAnimationBar: () -> Unit,
+    onToggleWidgetShowClock: () -> Unit,
+    onSetWidgetTextScale: (Float) -> Unit,
     onOpenManualInput: () -> Unit,
     onToggleUnit: () -> Unit,
     onPickSavedLocation: (Int) -> Unit,
@@ -787,6 +856,97 @@ private fun WeatherOptionsDialog(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Widget Appearance",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onToggleWidgetShowClock)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Show Clock on Widgets",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Hide clock for pure weather widgets",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = widgetShowClock,
+                        onCheckedChange = { onToggleWidgetShowClock() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF07182E),
+                            checkedTrackColor = Color(0xFF39C4F0),
+                        ),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = "Widget Font Size",
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = 11.sp,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        0.85f to "Small",
+                        1.0f to "Normal",
+                        1.18f to "Large",
+                        1.35f to "XL",
+                    ).forEach { (scaleVal, label) ->
+                        val active = kotlin.math.abs(widgetTextScale - scaleVal) < 0.05f
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) Color(0xFF39C4F0) else Color.White.copy(alpha = 0.10f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) Color(0xFF7CE8FF) else Color.White.copy(alpha = 0.2f),
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .clickable { onSetWidgetTextScale(scaleVal) },
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) Color(0xFF07182E) else Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -971,6 +1131,49 @@ private fun WeatherOptionsDialog(
                             )
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Scene & Appearance",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onToggleSeasonalDecor)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Seasonal Decorations",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Christmas, Halloween & Easter cabin decor",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = seasonalDecorEnabled,
+                        onCheckedChange = { onToggleSeasonalDecor() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF07182E),
+                            checkedTrackColor = Color(0xFF39C4F0),
+                        ),
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))

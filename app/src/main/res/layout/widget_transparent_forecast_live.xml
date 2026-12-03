@@ -113,12 +113,12 @@
             android:gravity="end"
             android:orientation="vertical">
 
-            <TextView
+            <ImageView
                 android:id="@+id/widget_icon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="⛅"
-                android:textSize="36sp" />
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:src="@drawable/ic_wx_cloudy"
+                android:contentDescription="Weather icon" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -173,42 +173,42 @@
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WED" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d0_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d0_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d0_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d0_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="THU" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d1_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d1_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d1_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d1_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FRI" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d2_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d2_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d2_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d2_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SAT" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d3_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d3_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d3_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d3_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d4_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SUN" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d4_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d4_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d4_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d4_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
             <TextView android:id="@+id/d5_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MON" android:textColor="#E6FFFFFF" android:textSize="10sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
-            <TextView android:id="@+id/d5_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⛅" android:textSize="17sp" />
+            <ImageView android:id="@+id/d5_icon" android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_wx_cloudy" />
             <TextView android:id="@+id/d5_high" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FFFF6B57" android:textSize="12sp" android:textStyle="bold" android:shadowColor="#CC000000" android:shadowRadius="3" />
             <TextView android:id="@+id/d5_low" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--°" android:textColor="#FF58A6FF" android:textSize="11sp" android:shadowColor="#CC000000" android:shadowRadius="3" />
         </LinearLayout>

@@ -104,12 +104,12 @@
         android:gravity="end"
         android:orientation="vertical">
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_icon"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="⛅"
-            android:textSize="36sp" />
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:src="@drawable/ic_wx_cloudy"
+            android:contentDescription="Weather icon" />
 
         <LinearLayout
             android:layout_width="wrap_content"
