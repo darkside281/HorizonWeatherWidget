@@ -87,7 +87,7 @@ class OpenMeteoRepository {
         val lowC = dto.daily.tempMin.firstOrNull()?.roundToInt() ?: dto.current.temp.roundToInt()
 
         val startIndex = dto.hourly.time.indexOfFirst { it >= dto.current.time }.coerceAtLeast(0)
-        val rawHours = (startIndex until (startIndex + 24).coerceAtMost(dto.hourly.time.size)).map { i ->
+        val rawHours = (startIndex until (startIndex + 48).coerceAtMost(dto.hourly.time.size)).map { i ->
             val dt = runCatching { LocalDateTime.parse(dto.hourly.time[i]) }.getOrNull()
             val label = dt?.format(DateTimeFormatter.ofPattern("h a", Locale.US))?.lowercase() ?: dto.hourly.time[i]
             val cond = mapWmoCode(

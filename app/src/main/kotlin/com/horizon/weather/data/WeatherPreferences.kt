@@ -28,6 +28,7 @@ object WeatherPreferences {
     private const val KEY_DEV_ANIM_BAR = "dev_animation_bar_enabled"
     private const val KEY_WIDGET_SHOW_CLOCK = "widget_show_clock"
     private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
+    private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
     private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
     private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
     private const val KEY_LAST_NOTIF_KEY = "last_alert_notif_key"
@@ -181,6 +182,18 @@ object WeatherPreferences {
     fun loadWidgetTextScale(context: Context): Float {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getFloat(KEY_WIDGET_TEXT_SCALE, 1.0f)
+    }
+
+    fun saveWidgetBgAlpha(context: Context, alpha: Float) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_WIDGET_BG_ALPHA, alpha)
+            .apply()
+    }
+
+    fun loadWidgetBgAlpha(context: Context): Float {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_WIDGET_BG_ALPHA, 0f)
     }
 
     fun saveSeasonalDecorEnabled(context: Context, enabled: Boolean) {

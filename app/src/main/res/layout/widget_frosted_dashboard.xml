@@ -57,11 +57,11 @@
 
                 <TextView
                     android:id="@+id/frosted_location"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="London, UK"
+                    android:maxLines="2"
+                    android:text="London"
                     android:textColor="#CCFFFFFF"
                     android:textSize="12sp" />
             </LinearLayout>

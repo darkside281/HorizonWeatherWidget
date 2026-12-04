@@ -209,8 +209,7 @@ private fun buildFrostedDashboardViews(context: Context): RemoteViews {
         R.id.frosted_condition_temp,
         "${snapshot.condition.shortLabel} ${snapshot.tempC.formatTemp(unit)}${unit.symbol}",
     )
-    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
-    views.setTextViewText(R.id.frosted_location, fullLoc)
+    views.setTextViewText(R.id.frosted_location, snapshot.locationName)
 
     val daylight = computeDaylightLabel(snapshot.sunriseLabel, snapshot.sunsetLabel)
     val sunPillText = if (daylight != null) {
@@ -276,8 +275,7 @@ private fun buildProCompassViews(context: Context): RemoteViews {
         R.id.pro_minmax,
         "Min ${snapshot.lowC.formatTemp(unit)}°  |  Max ${snapshot.highC.formatTemp(unit)}°",
     )
-    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
-    views.setTextViewText(R.id.pro_location, fullLoc)
+    views.setTextViewText(R.id.pro_location, snapshot.locationName)
 
     val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
     views.setTextViewText(R.id.pro_precip_pct, "$rainChance%")
@@ -430,17 +428,19 @@ private fun buildTabletTransparentViews(context: Context): RemoteViews {
     val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
+    val bgAlpha = WeatherPreferences.loadWidgetBgAlpha(context)
     val views = RemoteViews(context.packageName, R.layout.widget_tablet_transparent)
+
+    views.setInt(R.id.tab_trans_root, "setBackgroundResource", widgetScrimResFor(bgAlpha))
 
     views.setOnClickPendingIntent(R.id.tab_trans_root, launchAppPendingIntent(context, 111))
     views.setViewVisibility(R.id.tab_trans_clock, if (showClock) View.VISIBLE else View.GONE)
 
     val locale = Locale.getDefault()
-    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
     val shortDate = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM", locale))
     val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
 
-    views.setTextViewText(R.id.tab_trans_location, "➤ $fullLoc")
+    views.setTextViewText(R.id.tab_trans_location, "➤ ${snapshot.locationName}")
     views.setTextViewText(R.id.tab_trans_date_cond, "$shortDate  •  ${snapshot.condition.label}")
     views.setImageViewResource(R.id.tab_trans_icon, snapshot.condition.toExtraIconRes())
     views.setTextViewText(R.id.tab_trans_temp, "${snapshot.tempC.formatTemp(unit)}°")
@@ -495,8 +495,7 @@ private fun buildTabletGlassViews(context: Context): RemoteViews {
         R.id.tab_glass_temp_cond,
         "${snapshot.tempC.formatTemp(unit)}${unit.symbol}  ${snapshot.condition.label}",
     )
-    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
-    views.setTextViewText(R.id.tab_glass_location, fullLoc)
+    views.setTextViewText(R.id.tab_glass_location, snapshot.locationName)
 
     val daylight = computeDaylightLabel(snapshot.sunriseLabel, snapshot.sunsetLabel)
     val sunPillText = if (daylight != null) {

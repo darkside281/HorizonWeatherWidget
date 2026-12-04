@@ -44,6 +44,7 @@ data class WeatherUiState(
     val refreshIntervalMinutes: Int = 30,
     val widgetShowClock: Boolean = true,
     val widgetTextScale: Float = 1.0f,
+    val widgetBgAlpha: Float = 0f,
     val unit: TempUnit = TempUnit.CELSIUS,
     val windUnit: WindUnit = WindUnit.KMH,
     val alertNotificationsEnabled: Boolean = false,
@@ -78,6 +79,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedAlertNotifs = WeatherPreferences.loadAlertNotificationsEnabled(application)
         val savedShowClock = WeatherPreferences.loadWidgetShowClock(application)
         val savedTextScale = WeatherPreferences.loadWidgetTextScale(application)
+        val savedBgAlpha = WeatherPreferences.loadWidgetBgAlpha(application)
 
         _uiState.update {
             it.copy(
@@ -93,6 +95,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 alertNotificationsEnabled = savedAlertNotifs,
                 widgetShowClock = savedShowClock,
                 widgetTextScale = savedTextScale,
+                widgetBgAlpha = savedBgAlpha,
                 isDemoMode = false,
             )
         }
@@ -187,6 +190,14 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun setWidgetTextScale(scale: Float) {
         WeatherPreferences.saveWidgetTextScale(getApplication(), scale)
         _uiState.update { it.copy(widgetTextScale = scale) }
+        viewModelScope.launch {
+            updateAllHorizonWidgets(getApplication())
+        }
+    }
+
+    fun setWidgetBgAlpha(alpha: Float) {
+        WeatherPreferences.saveWidgetBgAlpha(getApplication(), alpha)
+        _uiState.update { it.copy(widgetBgAlpha = alpha) }
         viewModelScope.launch {
             updateAllHorizonWidgets(getApplication())
         }

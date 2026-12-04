@@ -70,9 +70,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -180,6 +182,7 @@ fun WeatherScreen(
         onSetSeasonalOverride = viewModel::setSeasonalOverride,
         onToggleWidgetShowClock = viewModel::toggleWidgetShowClock,
         onSetWidgetTextScale = viewModel::setWidgetTextScale,
+        onSetWidgetBgAlpha = viewModel::setWidgetBgAlpha,
         onSelectLocation = viewModel::selectSavedLocation,
         onRemoveSavedLocation = viewModel::removeSavedLocation,
         onOpenSearch = viewModel::openSearch,
@@ -214,6 +217,7 @@ fun WeatherScreenContent(
     onSetSeasonalOverride: (SeasonalEvent?) -> Unit = {},
     onToggleWidgetShowClock: () -> Unit = {},
     onSetWidgetTextScale: (Float) -> Unit = {},
+    onSetWidgetBgAlpha: (Float) -> Unit = {},
     onSelectLocation: (Int) -> Unit,
     onRemoveSavedLocation: (Int) -> Unit = {},
     onOpenSearch: () -> Unit,
@@ -236,6 +240,8 @@ fun WeatherScreenContent(
         ?: if (state.seasonalDecorEnabled) autoSeasonalEvent else SeasonalEvent.NONE
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
+    var is48HourOpen by remember { mutableStateOf(false) }
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
     val scrollState = rememberScrollState()
     // Read ONLY in draw/graphicsLayer phases so scrolling triggers ZERO recompositions!
     val scrollProgressProvider: () -> Float = {
@@ -331,9 +337,10 @@ fun WeatherScreenContent(
                     Text(
                         text = snapshot.locationName,
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -560,77 +567,146 @@ fun WeatherScreenContent(
                 )
             }
 
-            // 1. Hourly forecast card (overlapping the horizon hills)
+            // Forecast cards: 2-column responsive grid on tablets (>= 600dp), clean stack on phones
             val topGap = when {
                 snapshot.alert != null -> 14.dp
                 state.devAnimationBarEnabled -> 48.dp
                 else -> 94.dp
             }
             Spacer(modifier = Modifier.height(topGap))
-            HourlyForecastCard(
-                snapshot = snapshot,
-                palette = palette,
-                unit = state.unit,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
 
-            // 2. 10-day forecast card
-            Spacer(modifier = Modifier.height(14.dp))
-            DailyForecastCard(
-                daily = snapshot.daily,
-                palette = palette,
-                unit = state.unit,
-                windUnit = state.windUnit,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            if (isTablet) {
+                // Row 1: Hourly (left) + 10-Day (right)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        HourlyForecastCard(
+                            snapshot = snapshot,
+                            palette = palette,
+                            unit = state.unit,
+                            onOpen48Hour = { is48HourOpen = true },
+                        )
+                        PrecipitationCard(
+                            snapshot = snapshot,
+                            palette = palette,
+                        )
+                        AirQualityPollenCard(
+                            snapshot = snapshot,
+                            palette = palette,
+                        )
+                        SunMoonCard(
+                            snapshot = snapshot,
+                            palette = palette,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        DailyForecastCard(
+                            daily = snapshot.daily,
+                            palette = palette,
+                            unit = state.unit,
+                            windUnit = state.windUnit,
+                        )
+                        InteractiveRadarCard(
+                            snapshot = snapshot,
+                            palette = palette,
+                            onOpenFullscreen = { isRadarFullscreen = true },
+                        )
+                        ExpandedMetricsGrid(
+                            snapshot = snapshot,
+                            palette = palette,
+                            unit = state.unit,
+                            windUnit = state.windUnit,
+                        )
+                    }
+                }
+            } else {
+                // 1. Hourly forecast card (overlapping the horizon hills)
+                HourlyForecastCard(
+                    snapshot = snapshot,
+                    palette = palette,
+                    unit = state.unit,
+                    onOpen48Hour = { is48HourOpen = true },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
-            // 3. Precipitation bar chart card
-            Spacer(modifier = Modifier.height(14.dp))
-            PrecipitationCard(
-                snapshot = snapshot,
-                palette = palette,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                // 2. 10-day forecast card
+                Spacer(modifier = Modifier.height(14.dp))
+                DailyForecastCard(
+                    daily = snapshot.daily,
+                    palette = palette,
+                    unit = state.unit,
+                    windUnit = state.windUnit,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
-            // 4. Interactive Live Weather Radar card
-            Spacer(modifier = Modifier.height(14.dp))
-            InteractiveRadarCard(
-                snapshot = snapshot,
-                palette = palette,
-                onOpenFullscreen = { isRadarFullscreen = true },
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                // 3. Precipitation bar chart card
+                Spacer(modifier = Modifier.height(14.dp))
+                PrecipitationCard(
+                    snapshot = snapshot,
+                    palette = palette,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
-            // Air Quality & Pollen card
-            Spacer(modifier = Modifier.height(14.dp))
-            AirQualityPollenCard(
-                snapshot = snapshot,
-                palette = palette,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                // 4. Interactive Live Weather Radar card
+                Spacer(modifier = Modifier.height(14.dp))
+                InteractiveRadarCard(
+                    snapshot = snapshot,
+                    palette = palette,
+                    onOpenFullscreen = { isRadarFullscreen = true },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
-            // Sunrise / Sunset & Moon Phase card
-            Spacer(modifier = Modifier.height(14.dp))
-            SunMoonCard(
-                snapshot = snapshot,
-                palette = palette,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                // Air Quality & Pollen card
+                Spacer(modifier = Modifier.height(14.dp))
+                AirQualityPollenCard(
+                    snapshot = snapshot,
+                    palette = palette,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
-            // 3x2 Expanded Weather details grid (Wind & Gusts, Pressure, Humidity, UV, Visibility, Feels Like)
-            Spacer(modifier = Modifier.height(14.dp))
-            ExpandedMetricsGrid(
-                snapshot = snapshot,
-                palette = palette,
-                unit = state.unit,
-                windUnit = state.windUnit,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+                // Sunrise / Sunset & Moon Phase card
+                Spacer(modifier = Modifier.height(14.dp))
+                SunMoonCard(
+                    snapshot = snapshot,
+                    palette = palette,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                // 3x2 Expanded Weather details grid (Wind & Gusts, Pressure, Humidity, UV, Visibility, Feels Like)
+                Spacer(modifier = Modifier.height(14.dp))
+                ExpandedMetricsGrid(
+                    snapshot = snapshot,
+                    palette = palette,
+                    unit = state.unit,
+                    windUnit = state.windUnit,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
             }
         }
 
+        if (is48HourOpen) {
+            Hourly48ForecastDialog(
+                snapshot = snapshot,
+                unit = state.unit,
+                onDismiss = { is48HourOpen = false },
+            )
+        }
+
         if (state.isOptionsOpen) {
-            WeatherOptionsDialog(
+            TabbedSettingsSheet(
+                snapshot = snapshot,
                 locationMode = state.locationMode,
                 widgetLocation = state.widgetLocation,
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
@@ -639,6 +715,7 @@ fun WeatherScreenContent(
                 devAnimationBarEnabled = state.devAnimationBarEnabled,
                 widgetShowClock = state.widgetShowClock,
                 widgetTextScale = state.widgetTextScale,
+                widgetBgAlpha = state.widgetBgAlpha,
                 unit = state.unit,
                 windUnit = state.windUnit,
                 savedLocations = state.savedLocations,
@@ -651,6 +728,7 @@ fun WeatherScreenContent(
                 onToggleDevAnimationBar = onToggleDevAnimationBar,
                 onToggleWidgetShowClock = onToggleWidgetShowClock,
                 onSetWidgetTextScale = onSetWidgetTextScale,
+                onSetWidgetBgAlpha = onSetWidgetBgAlpha,
                 onOpenManualInput = {
                     onCloseOptions()
                     onOpenSearch()
@@ -662,10 +740,6 @@ fun WeatherScreenContent(
                     onSelectLocation(idx)
                 },
                 onRemoveSavedLocation = onRemoveSavedLocation,
-                onOpenAbout = {
-                    onCloseOptions()
-                    isAboutOpen = true
-                },
                 onDismiss = onCloseOptions,
             )
         }
@@ -765,6 +839,7 @@ private fun WeatherOptionsDialog(
     devAnimationBarEnabled: Boolean,
     widgetShowClock: Boolean,
     widgetTextScale: Float,
+    widgetBgAlpha: Float,
     unit: TempUnit,
     windUnit: WindUnit,
     savedLocations: List<SavedLocation>,
@@ -777,6 +852,7 @@ private fun WeatherOptionsDialog(
     onToggleDevAnimationBar: () -> Unit,
     onToggleWidgetShowClock: () -> Unit,
     onSetWidgetTextScale: (Float) -> Unit,
+    onSetWidgetBgAlpha: (Float) -> Unit,
     onOpenManualInput: () -> Unit,
     onToggleUnit: () -> Unit,
     onSelectWindUnit: (WindUnit) -> Unit,
@@ -1023,6 +1099,55 @@ private fun WeatherOptionsDialog(
                             checkedTrackColor = Color(0xFF39C4F0),
                         ),
                     )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Transparent Widget Background Opacity selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "Transparent Widget Backdrop",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            0f to "0%",
+                            0.25f to "25%",
+                            0.50f to "50%",
+                            0.75f to "75%",
+                        ).forEach { (alphaVal, label) ->
+                            val selected = kotlin.math.abs(widgetBgAlpha - alphaVal) < 0.05f
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) Color(0xFF39C4F0) else Color.White.copy(alpha = 0.10f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .clickable { onSetWidgetBgAlpha(alphaVal) },
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) Color(0xFF07182E) else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

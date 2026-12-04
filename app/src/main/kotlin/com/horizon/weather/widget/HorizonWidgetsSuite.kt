@@ -95,6 +95,13 @@ suspend fun updateAllHorizonWidgets(context: Context) {
     runCatching { TabletGlassWidgetReceiver.updateAll(context) }
 }
 
+internal fun widgetScrimResFor(alpha: Float): Int = when {
+    alpha >= 0.70f -> R.drawable.bg_widget_scrim_75
+    alpha >= 0.45f -> R.drawable.bg_widget_scrim_50
+    alpha >= 0.15f -> R.drawable.bg_widget_scrim_25
+    else -> android.R.color.transparent
+}
+
 private fun WeatherCondition.toIconRes(): Int = when (this) {
     WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
     WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
@@ -415,12 +422,14 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
     val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
+    val bgAlpha = WeatherPreferences.loadWidgetBgAlpha(context)
     val layoutId = if (includeDaily) {
         R.layout.widget_transparent_forecast_live
     } else {
         R.layout.widget_transparent_compact_live
     }
     val views = RemoteViews(context.packageName, layoutId)
+    views.setInt(R.id.widget_root, "setBackgroundResource", widgetScrimResFor(bgAlpha))
 
     val launchIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -446,12 +455,11 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
     views.setTextViewTextSize(R.id.widget_feels, TypedValue.COMPLEX_UNIT_SP, 11f * scale)
 
     val locale = Locale.getDefault()
-    val fullLoc = if (snapshot.region.isNotBlank()) "${snapshot.locationName}, ${snapshot.region}" else snapshot.locationName
     val dateText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
     val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
     val rainMm = snapshot.hourly.firstOrNull()?.precipMm ?: 0f
 
-    views.setTextViewText(R.id.widget_location, "➤ $fullLoc")
+    views.setTextViewText(R.id.widget_location, "➤ ${snapshot.locationName}")
     views.setTextViewText(R.id.widget_date, dateText)
     views.setTextViewText(R.id.widget_condition, snapshot.condition.label)
     views.setTextViewText(

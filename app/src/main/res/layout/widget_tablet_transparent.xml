@@ -13,9 +13,9 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1.15"
+        android:layout_weight="1.28"
         android:orientation="vertical"
-        android:paddingEnd="12dp">
+        android:paddingEnd="10dp">
 
         <TextClock
             android:id="@+id/tab_trans_clock"
@@ -34,11 +34,11 @@
 
         <TextView
             android:id="@+id/tab_trans_location"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:maxLines="2"
             android:shadowColor="#99000000"
             android:shadowDx="0"
             android:shadowDy="1"
