@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_glass_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_frosted_outer"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- TOP HALF: Left Hero & Clock | Right Telemetry & Sun Pills -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- Top-Left frosted hero panel -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="10dp"
+            android:layout_weight="1.15"
+            android:background="@drawable/bg_widget_frosted_inner"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp">
+
+            <ImageView
+                android:id="@+id/tab_glass_icon"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:contentDescription="Weather icon"
+                android:src="@drawable/ic_wx_rain" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:id="@+id/tab_glass_clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:format12Hour="EEEE, h:mm a"
+                    android:format24Hour="EEEE, HH:mm"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tab_glass_temp_cond"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="10°C  Light Rain"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_glass_location"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Greater London, England"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Top-Right telemetry panel -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Sunrise • Daylight • Sunset pill -->
+            <TextView
+                android:id="@+id/tab_glass_sun_pill"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_widget_dark_pill"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp"
+                android:text="↑ 7:45 am  •  8h 7m  •  ↓ 3:52 pm"
+                android:textColor="#F0FFFFFF"
+                android:textSize="12sp" />
+
+            <!-- 4 Telemetry Mini-Pills (Rain, Wind, Humidity, Pressure) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_widget_dark_pill"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RAIN" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                    <TextView android:id="@+id/tab_glass_rain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="8%" android:textColor="#7CE8FF" android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="3dp"
+                    android:layout_weight="1.2"
+                    android:background="@drawable/bg_widget_dark_pill"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WIND" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                    <TextView android:id="@+id/tab_glass_wind" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12 km/h E" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_widget_dark_pill"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HUMID" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                    <TextView android:id="@+id/tab_glass_humidity" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="72%" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1.15"
+                    android:background="@drawable/bg_widget_dark_pill"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PRESS" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                    <TextView android:id="@+id/tab_glass_pressure" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1014" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- BOTTOM HALF: Spacious 7-Day Forecast Capsules -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="4dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule_today" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Today" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/tgd0_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_rain" android:contentDescription="Day 1" />
+            <TextView android:id="@+id/tgd0_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="11°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd0_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Fri" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd1_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 2" />
+            <TextView android:id="@+id/tgd1_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd1_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd2_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 3" />
+            <TextView android:id="@+id/tgd2_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd2_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sun" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd3_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 4" />
+            <TextView android:id="@+id/tgd3_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd3_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd4_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mon" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd4_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 5" />
+            <TextView android:id="@+id/tgd4_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="8°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd4_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd5_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tue" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd5_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 6" />
+            <TextView android:id="@+id/tgd5_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="8°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd5_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="4dp" android:layout_weight="1" android:background="@drawable/bg_widget_day_capsule" android:gravity="center" android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:id="@+id/tgd6_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Wed" android:textColor="#D9FFFFFF" android:textSize="12sp" />
+            <ImageView android:id="@+id/tgd6_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="5dp" android:src="@drawable/ic_wx_rain" android:contentDescription="Day 7" />
+            <TextView android:id="@+id/tgd6_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10°" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tgd6_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6°" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

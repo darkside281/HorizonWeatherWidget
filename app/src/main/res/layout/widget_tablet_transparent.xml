@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tab_trans_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="10dp">
+
+    <!-- LEFT COLUMN: Live Clock + Location + Date + Condition -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.15"
+        android:orientation="vertical"
+        android:paddingEnd="12dp">
+
+        <TextClock
+            android:id="@+id/tab_trans_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light"
+            android:format12Hour="h:mm a"
+            android:format24Hour="HH:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="2"
+            android:shadowRadius="4"
+            android:textColor="#FFFFFF"
+            android:textSize="44sp" />
+
+        <TextView
+            android:id="@+id/tab_trans_location"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="➤ Greater London"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tab_trans_date_cond"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="3 Dec  •  Light Rain"
+            android:textColor="#E6FFFFFF"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- CENTER COLUMN: Big Icon + Temp + Wind/Rain/Sun Telemetry -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.05"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/tab_trans_icon"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="Weather icon"
+                android:src="@drawable/ic_wx_rain" />
+
+            <TextView
+                android:id="@+id/tab_trans_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
+                android:shadowColor="#99000000"
+                android:shadowDx="0"
+                android:shadowDy="2"
+                android:shadowRadius="4"
+                android:text="10°"
+                android:textColor="#FFFFFF"
+                android:textSize="44sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tab_trans_details"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="Feels 10°  •  Wind 12 km/h E  •  Rain 8%"
+            android:textColor="#E6FFFFFF"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tab_trans_sun"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:shadowColor="#99000000"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:text="↑ 7:45 am   ↓ 3:52 pm"
+            android:textColor="#FFD54F"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- RIGHT COLUMN: 5-Day Horizontal Forecast -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.35"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp">
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ttd0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="THU" android:textColor="#E6FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/ttd0_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="4dp" android:src="@drawable/ic_wx_rain" android:contentDescription="Day 1" />
+            <TextView android:id="@+id/ttd0_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="11°" android:textColor="#FF8A65" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ttd0_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="9°" android:textColor="#80D8FF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ttd1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="FRI" android:textColor="#E6FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/ttd1_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="4dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 2" />
+            <TextView android:id="@+id/ttd1_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="12°" android:textColor="#FF8A65" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ttd1_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="9°" android:textColor="#80D8FF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ttd2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="SAT" android:textColor="#E6FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/ttd2_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="4dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 3" />
+            <TextView android:id="@+id/ttd2_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="10°" android:textColor="#FF8A65" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ttd2_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="6°" android:textColor="#80D8FF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ttd3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="SUN" android:textColor="#E6FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/ttd3_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="4dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 4" />
+            <TextView android:id="@+id/ttd3_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="9°" android:textColor="#FF8A65" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ttd3_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="6°" android:textColor="#80D8FF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ttd4_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="MON" android:textColor="#E6FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/ttd4_icon" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginVertical="4dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 5" />
+            <TextView android:id="@+id/ttd4_hi" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="8°" android:textColor="#FF8A65" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ttd4_lo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:shadowColor="#99000000" android:shadowRadius="3" android:text="7°" android:textColor="#80D8FF" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

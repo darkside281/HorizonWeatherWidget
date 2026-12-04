@@ -116,12 +116,11 @@ object WeatherPreferences {
             .getOrDefault(LocationMode.AUTOMATIC)
     }
 
-    @SuppressLint("ApplySharedPref")
     fun saveTempUnit(context: Context, unit: TempUnit) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_TEMP_UNIT, unit.name)
-            .commit()
+            .apply()
     }
 
     fun loadTempUnit(context: Context): TempUnit {
@@ -155,12 +154,11 @@ object WeatherPreferences {
             .getBoolean(KEY_DEV_ANIM_BAR, false)
     }
 
-    @SuppressLint("ApplySharedPref")
     fun saveWidgetShowClock(context: Context, show: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_WIDGET_SHOW_CLOCK, show)
-            .commit()
+            .apply()
     }
 
     fun loadWidgetShowClock(context: Context): Boolean {
@@ -168,12 +166,11 @@ object WeatherPreferences {
             .getBoolean(KEY_WIDGET_SHOW_CLOCK, true)
     }
 
-    @SuppressLint("ApplySharedPref")
     fun saveWidgetTextScale(context: Context, scale: Float) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putFloat(KEY_WIDGET_TEXT_SCALE, scale)
-            .commit()
+            .apply()
     }
 
     fun loadWidgetTextScale(context: Context): Float {
@@ -181,12 +178,11 @@ object WeatherPreferences {
             .getFloat(KEY_WIDGET_TEXT_SCALE, 1.0f)
     }
 
-    @SuppressLint("ApplySharedPref")
     fun saveSeasonalDecorEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_SEASONAL_DECOR, enabled)
-            .commit()
+            .apply()
     }
 
     fun loadSeasonalDecorEnabled(context: Context): Boolean {

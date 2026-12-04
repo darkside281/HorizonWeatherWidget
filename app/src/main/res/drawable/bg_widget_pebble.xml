@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <!-- Organic Material You pebble shape -->
+    <path
+        android:fillColor="#4A4212"
+        android:pathData="M56,28 C88,6 136,12 156,48 C176,84 162,134 128,158 C94,182 40,174 20,136 C0,98 24,50 56,28 Z" />
+</vector>

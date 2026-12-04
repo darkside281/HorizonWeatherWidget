@@ -1,8 +1,12 @@
 package com.horizon.weather.ui.weather
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingPeriodicWorkPolicy
 import com.horizon.weather.data.DemoWeatherFactory
 import com.horizon.weather.data.DeviceLocationProvider
 import com.horizon.weather.data.LocationMode
@@ -86,8 +90,18 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             )
         }
 
+        // Ensure background widget auto-refresh is scheduled on first launch without resetting active timers
+        WidgetRefreshScheduler.schedule(
+            context = application,
+            intervalMinutes = savedInterval,
+            policy = ExistingPeriodicWorkPolicy.KEEP,
+        )
+
         if (savedLocations.isEmpty() || savedMode == LocationMode.AUTOMATIC) {
-            locateByGps(hasPermission = false)
+            val hasPerm =
+                ContextCompat.checkSelfPermission(application, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(application, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            locateByGps(hasPermission = hasPerm)
         } else {
             refreshLiveWeather()
         }
@@ -192,7 +206,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
         // If removed location was pinned to widget, reset widget to follow app
         val widgetLoc = _uiState.value.widgetLocation
-        if (widgetLoc != null && widgetLoc.name.equals(removed.name, ignoreCase = true)) {
+        if (widgetLoc != null &&
+            widgetLoc.name.equals(removed.name, ignoreCase = true) &&
+            widgetLoc.region.equals(removed.region, ignoreCase = true)
+        ) {
             WeatherPreferences.saveWidgetLocation(getApplication(), null)
         }
 
@@ -259,6 +276,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun refreshLiveWeather() {
         val state = _uiState.value
         val location = state.savedLocations.getOrNull(state.selectedLocationIndex) ?: return
+        val pinnedWidget = state.widgetLocation
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             runCatching { repository.fetchForecast(location) }
@@ -271,7 +289,20 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                             errorMessage = null,
                         )
                     }
-                    persistAndSyncWidgets(snapshot)
+                    WeatherPreferences.saveSnapshot(getApplication(), snapshot)
+                    if (pinnedWidget != null) {
+                        val sameAsApp = pinnedWidget.name.equals(location.name, ignoreCase = true) &&
+                            pinnedWidget.region.equals(location.region, ignoreCase = true)
+                        if (sameAsApp) {
+                            WeatherPreferences.saveWidgetSnapshot(getApplication(), snapshot)
+                        } else {
+                            runCatching { repository.fetchForecast(pinnedWidget) }
+                                .onSuccess { freshWidget ->
+                                    WeatherPreferences.saveWidgetSnapshot(getApplication(), freshWidget)
+                                }
+                        }
+                    }
+                    updateAllHorizonWidgets(getApplication())
                 }
                 .onFailure { err ->
                     _uiState.update {

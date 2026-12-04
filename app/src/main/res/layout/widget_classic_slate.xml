@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/slate_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget_slate_glass"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Top row: Left Info | Center Icon | Right Clock & Date -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- Left column -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/slate_location"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="London ›"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/slate_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
+                android:text="14°C"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp" />
+
+            <TextView
+                android:id="@+id/slate_cond_range"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Cloudy 7°/16°"
+                android:textColor="#E6FFFFFF"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/slate_wind"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Wind: SW, 14 km/h"
+                android:textColor="#CCFFFFFF"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- Center weather icon -->
+        <ImageView
+            android:id="@+id/slate_icon"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:layout_marginHorizontal="6dp"
+            android:contentDescription="Weather condition"
+            android:src="@drawable/ic_wx_sunny" />
+
+        <!-- Right column: Clock & Date -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextClock
+                android:id="@+id/slate_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="h:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp" />
+
+            <TextClock
+                android:id="@+id/slate_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="yyyy/MM/dd"
+                android:format24Hour="yyyy/MM/dd"
+                android:textColor="#D9FFFFFF"
+                android:textSize="10sp" />
+
+            <TextClock
+                android:id="@+id/slate_weekday"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="EEE."
+                android:format24Hour="EEE."
+                android:textColor="#CCFFFFFF"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom 5-Day Forecast Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/sd0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Fri." android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            <ImageView android:id="@+id/sd0_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginVertical="2dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 1" />
+            <TextView android:id="@+id/sd0_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7°/16°" android:textColor="#FFFFFF" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/sd1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sat." android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            <ImageView android:id="@+id/sd1_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginVertical="2dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 2" />
+            <TextView android:id="@+id/sd1_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="8°/17°" android:textColor="#FFFFFF" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/sd2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sun." android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            <ImageView android:id="@+id/sd2_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginVertical="2dp" android:src="@drawable/ic_wx_rain" android:contentDescription="Day 3" />
+            <TextView android:id="@+id/sd2_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6°/13°" android:textColor="#FFFFFF" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/sd3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mon." android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            <ImageView android:id="@+id/sd3_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginVertical="2dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 4" />
+            <TextView android:id="@+id/sd3_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9°/18°" android:textColor="#FFFFFF" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/sd4_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tue." android:textColor="#E6FFFFFF" android:textSize="10sp" />
+            <ImageView android:id="@+id/sd4_icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginVertical="2dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 5" />
+            <TextView android:id="@+id/sd4_range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="7°/15°" android:textColor="#FFFFFF" android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

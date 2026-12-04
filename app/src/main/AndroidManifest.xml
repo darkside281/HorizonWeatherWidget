@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -96,6 +97,89 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_transparent_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MaterialPebbleWidgetReceiver"
+            android:label="Horizon Material Pebble (2x2)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_material_pebble_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FrostedGlassDashboardWidgetReceiver"
+            android:label="Horizon Frosted Glass (4x4)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_frosted_dashboard_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ProCompassWidgetReceiver"
+            android:label="Horizon Dark Pro Compass (4x3)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pro_compass_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClassicSlateWidgetReceiver"
+            android:label="Horizon Classic Slate (4x2)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_classic_slate_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TabletTransparentWidgetReceiver"
+            android:label="Horizon Tablet Transparent (8x2)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tablet_transparent_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TabletGlassWidgetReceiver"
+            android:label="Horizon Tablet Glass (8x3)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tablet_glass_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WidgetSystemEventsReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
         </receiver>
     </application>
 

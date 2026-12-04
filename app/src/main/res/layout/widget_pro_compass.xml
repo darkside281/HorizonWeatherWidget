@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pro_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="4dp">
+
+    <!-- Main dark translucent telemetry panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_widget_dark_glass"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <!-- Row 1: Temp | Center Icon | Condition -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/pro_temp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-light"
+                android:includeFontPadding="false"
+                android:text="18°C"
+                android:textColor="#FFFFFF"
+                android:textSize="30sp" />
+
+            <ImageView
+                android:id="@+id/pro_icon"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:contentDescription="Weather icon"
+                android:src="@drawable/ic_wx_cloudy" />
+
+            <TextView
+                android:id="@+id/pro_condition"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:text="Cloudy"
+                android:textColor="#E6FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Row 2: Feels like | Min Max -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/pro_feels"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Feels like 17°"
+                android:textColor="#B3FFFFFF"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/pro_minmax"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Min 11°  |  Max 19°"
+                android:textColor="#D9FFFFFF"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Row 3: Live Clock | Date & City -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/pro_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="hh:mm a"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:id="@+id/pro_date"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format12Hour="EEEE, MMMM dd"
+                    android:format24Hour="EEEE, MMMM dd"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/pro_location"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="London, UK"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Divider -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="6dp"
+            android:background="#26FFFFFF" />
+
+        <!-- Row 4: Precip % | Pressure | Wind Compass Dial | Humidity | Visibility -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="% precip" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                <TextView android:id="@+id/pro_precip_pct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10%" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.15" android:gravity="center" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pressure" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                <TextView android:id="@+id/pro_pressure" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1014 hPa" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Center circular wind compass dial -->
+            <LinearLayout
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="@drawable/bg_widget_compass_ring"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/pro_wind_dir"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SW"
+                    android:textColor="#FF6E6E"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/pro_wind_spd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="14"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="km/h"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Humidity" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                <TextView android:id="@+id/pro_humidity" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="64%" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.1" android:gravity="center" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Visibility" android:textColor="#99FFFFFF" android:textSize="9sp" />
+                <TextView android:id="@+id/pro_visibility" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="16 km" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom 4-Day Strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_widget_dark_glass"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="8dp">
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <ImageView android:id="@+id/pd0_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_wx_cloudy" android:contentDescription="Day 1" />
+            <TextView android:id="@+id/pd0_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="TODAY" android:textColor="#B3FFFFFF" android:textSize="9sp" />
+            <TextView android:id="@+id/pd0_temps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="11° | 19°" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <ImageView android:id="@+id/pd1_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 2" />
+            <TextView android:id="@+id/pd1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Thu" android:textColor="#B3FFFFFF" android:textSize="9sp" />
+            <TextView android:id="@+id/pd1_temps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12° | 20°" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <ImageView android:id="@+id/pd2_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_wx_rain" android:contentDescription="Day 3" />
+            <TextView android:id="@+id/pd2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Fri" android:textColor="#B3FFFFFF" android:textSize="9sp" />
+            <TextView android:id="@+id/pd2_temps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9° | 16°" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+            <ImageView android:id="@+id/pd3_icon" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_wx_sunny" android:contentDescription="Day 4" />
+            <TextView android:id="@+id/pd3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Sat" android:textColor="#B3FFFFFF" android:textSize="9sp" />
+            <TextView android:id="@+id/pd3_temps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10° | 18°" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

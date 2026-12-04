@@ -1,6 +1,9 @@
 package com.horizon.weather.widget
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -25,42 +28,79 @@ class WeatherRefreshWorker(
         val savedLocations = WeatherPreferences.loadLocations(applicationContext)
         val currentSnap = WeatherPreferences.loadSnapshotOrNull(applicationContext)
 
-        // 1. Refresh pinned widget location if set
-        if (pinnedWidgetLoc != null) {
-            runCatching { repo.fetchForecast(pinnedWidgetLoc) }
-                .onSuccess { fresh ->
-                    WeatherPreferences.saveWidgetSnapshot(applicationContext, fresh)
-                }
-        } else {
-            // 2. Otherwise refresh current app location (or auto-detect if Automatic mode)
-            val target = savedLocations.firstOrNull { loc ->
-                currentSnap != null && loc.name.equals(currentSnap.locationName, ignoreCase = true)
-            } ?: savedLocations.firstOrNull()
-                ?: if (WeatherPreferences.loadLocationMode(applicationContext) == LocationMode.AUTOMATIC) {
-                    runCatching { DeviceLocationProvider(applicationContext).getCurrentLocation(hasLocationPermission = false) }
-                        .getOrNull()
-                } else {
-                    null
-                }
+        val hasLocationPermission =
+            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-            if (target != null) {
-                runCatching { repo.fetchForecast(target) }
-                    .onSuccess { fresh ->
-                        WeatherPreferences.saveSnapshot(applicationContext, fresh)
+        // 1. Refresh current app location (or auto-detect if Automatic mode & no saved locations)
+        val appTarget = savedLocations.firstOrNull { loc ->
+            currentSnap != null &&
+                loc.name.equals(currentSnap.locationName, ignoreCase = true) &&
+                loc.region.equals(currentSnap.region, ignoreCase = true)
+        } ?: savedLocations.firstOrNull { loc ->
+            currentSnap != null && loc.name.equals(currentSnap.locationName, ignoreCase = true)
+        } ?: savedLocations.firstOrNull()
+            ?: if (WeatherPreferences.loadLocationMode(applicationContext) == LocationMode.AUTOMATIC) {
+                runCatching {
+                    DeviceLocationProvider(applicationContext).getCurrentLocation(hasLocationPermission = hasLocationPermission)
+                }.getOrNull()?.also { resolved ->
+                    WeatherPreferences.saveLocations(applicationContext, listOf(resolved))
+                }
+            } else {
+                null
+            }
+
+        var anyFetchFailed = false
+        var refreshedAppSnap = currentSnap
+        if (appTarget != null) {
+            runCatching { repo.fetchForecast(appTarget) }
+                .onSuccess { fresh ->
+                    refreshedAppSnap = fresh
+                    WeatherPreferences.saveSnapshot(applicationContext, fresh)
+                }
+                .onFailure {
+                    anyFetchFailed = true
+                }
+        }
+
+        // 2. Refresh pinned widget location separately if set (avoiding stale desync)
+        if (pinnedWidgetLoc != null) {
+            val sameAsApp = appTarget != null &&
+                pinnedWidgetLoc.name.equals(appTarget.name, ignoreCase = true) &&
+                pinnedWidgetLoc.region.equals(appTarget.region, ignoreCase = true)
+            val appSnap = refreshedAppSnap
+            if (sameAsApp && appSnap != null) {
+                WeatherPreferences.saveWidgetSnapshot(applicationContext, appSnap)
+            } else {
+                runCatching { repo.fetchForecast(pinnedWidgetLoc) }
+                    .onSuccess { freshWidget ->
+                        WeatherPreferences.saveWidgetSnapshot(applicationContext, freshWidget)
+                    }
+                    .onFailure {
+                        anyFetchFailed = true
                     }
             }
         }
 
-        // 3. Recompose all 6 placed Glance widgets
+        // 3. Recompose / update all placed Horizon widgets
         updateAllHorizonWidgets(applicationContext)
-        return Result.success()
+
+        return if (anyFetchFailed && runAttemptCount < 3) {
+            Result.retry()
+        } else {
+            Result.success()
+        }
     }
 }
 
 object WidgetRefreshScheduler {
     private const val UNIQUE_WORK_NAME = "horizon_weather_auto_refresh"
 
-    fun schedule(context: Context, intervalMinutes: Int = WeatherPreferences.loadRefreshIntervalMinutes(context)) {
+    fun schedule(
+        context: Context,
+        intervalMinutes: Int = WeatherPreferences.loadRefreshIntervalMinutes(context),
+        policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
+    ) {
         val wm = WorkManager.getInstance(context)
         if (intervalMinutes <= 0) {
             wm.cancelUniqueWork(UNIQUE_WORK_NAME)
@@ -75,7 +115,7 @@ object WidgetRefreshScheduler {
             .build()
         wm.enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            policy,
             request,
         )
     }

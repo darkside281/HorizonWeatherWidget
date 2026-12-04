@@ -6,4 +6,10 @@
     <string name="widget_radar_description">4. Split Radar &amp; Alerts (4x2) — Warnings, pollen &amp; radar</string>
     <string name="widget_transparent_description">5. Transparent Forecast (4x3) — Clock, wind, sun &amp; 6-day strip</string>
     <string name="widget_transparent_compact_description">6. Transparent Compact (4x2) — Clean clock, temp, wind &amp; sun over wallpaper</string>
+    <string name="widget_pebble_description">7. Material You Pebble (2x2) — Organic wallpaper-tinted temp &amp; icon</string>
+    <string name="widget_frosted_dashboard_description">8. Frosted Glass Card (4x4) — Sun pills, rain chance, humidity &amp; 7-day capsules</string>
+    <string name="widget_pro_compass_description">9. Dark Pro Dashboard (4x3) — Clock, wind compass dial, pressure &amp; 4-day strip</string>
+    <string name="widget_classic_slate_description">10. Classic Slate (4x2) — Translucent glass clock, wind &amp; 5-day forecast</string>
+    <string name="widget_tablet_transparent_description">11. Tablet Transparent Wide (8x2) — 3-column clock, telemetry &amp; 5-day strip</string>
+    <string name="widget_tablet_glass_description">12. Tablet Glass Dashboard (8x3) — Wide frosted hero, sun &amp; telemetry pills + 7-day capsules</string>
 </resources>

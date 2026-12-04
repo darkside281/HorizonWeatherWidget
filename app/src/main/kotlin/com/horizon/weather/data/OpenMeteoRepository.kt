@@ -163,7 +163,7 @@ class OpenMeteoRepository {
             0.5f
         }
 
-        val (moonName, moonIllum) = computeMoonPhase(LocalDate.now())
+        val (moonName, moonIllum) = computeMoonPhase(currentTime?.toLocalDate() ?: LocalDate.now())
 
         val aqi = aqDto?.current?.europeanAqi ?: 22
         val aqiLabel = when {
@@ -322,6 +322,7 @@ class OpenMeteoRepository {
             connectTimeout = 8000
             readTimeout = 8000
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "HorizonWeather/1.0")
         }
         return try {
             val code = conn.responseCode
