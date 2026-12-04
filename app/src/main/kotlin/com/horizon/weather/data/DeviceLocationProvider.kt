@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
@@ -29,16 +30,22 @@ class DeviceLocationProvider(private val context: Context) {
         if (hasLocationPermission) {
             val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             if (lm != null) {
-                val providers = listOf(
-                    LocationManager.GPS_PROVIDER,
-                    LocationManager.NETWORK_PROVIDER,
-                    LocationManager.PASSIVE_PROVIDER,
-                ).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+                val candidateProviders = buildList {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        add(LocationManager.FUSED_PROVIDER)
+                    }
+                    add(LocationManager.GPS_PROVIDER)
+                    add(LocationManager.NETWORK_PROVIDER)
+                    add(LocationManager.PASSIVE_PROVIDER)
+                }
+                val providers = candidateProviders.filter {
+                    runCatching { lm.isProviderEnabled(it) }.getOrDefault(false)
+                }
 
-                // 1. Try fresh current fix on API 30+ (short timeout so Waydroid without GPS doesn't stall)
+                // 1. Try fresh current fix on API 30+ (FUSED_PROVIDER first on API 31+ for fast accurate indoor/outdoor fix)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && providers.isNotEmpty()) {
-                    for (provider in providers.take(2)) {
-                        val loc = withTimeoutOrNull(3500L) {
+                    for (provider in providers.take(3)) {
+                        val loc = withTimeoutOrNull(5500L) {
                             requestSingleFix(lm, provider)
                         }
                         if (loc != null) {
@@ -48,7 +55,7 @@ class DeviceLocationProvider(private val context: Context) {
                     }
                 }
 
-                // 2. Fallback to best last-known GPS/Network fix
+                // 2. Fallback to most accurate recent last-known fix
                 if (coords == null) {
                     val lastBest = providers
                         .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
@@ -90,17 +97,29 @@ class DeviceLocationProvider(private val context: Context) {
 
     suspend fun reverseGeocode(lat: Double, lon: Double): SavedLocation = withContext(Dispatchers.IO) {
         val label = runCatching {
-            val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$lat&lon=$lon&zoom=10"
+            // zoom=16 returns local town, village, hamlet, or suburb instead of broad metro/county names
+            val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=$lat&lon=$lon&zoom=16&addressdetails=1"
             val body = httpGet(url)
             val dto = json.decodeFromString<NominatimResponse>(body)
-            val city = dto.address?.city
-                ?: dto.address?.town
-                ?: dto.address?.village
-                ?: dto.address?.county
+            val addr = dto.address
+            val locality = addr?.town
+                ?: addr?.village
+                ?: addr?.hamlet
+                ?: addr?.suburb
+                ?: addr?.neighbourhood
+                ?: addr?.cityDistrict
+                ?: addr?.borough
+                ?: addr?.municipality
+                ?: addr?.city
+                ?: addr?.county
                 ?: dto.name
                 ?: "Current Location"
-            val region = listOfNotNull(dto.address?.state, dto.address?.country).joinToString(", ")
-            city to region
+            val region = listOfNotNull(
+                addr?.county?.takeIf { !it.equals(locality, ignoreCase = true) },
+                addr?.state?.takeIf { !it.equals(locality, ignoreCase = true) },
+                addr?.country,
+            ).distinct().take(2).joinToString(", ")
+            locality to region
         }.getOrNull()
 
         SavedLocation(
@@ -156,6 +175,12 @@ private data class NominatimAddress(
     val city: String? = null,
     val town: String? = null,
     val village: String? = null,
+    val hamlet: String? = null,
+    val suburb: String? = null,
+    val neighbourhood: String? = null,
+    val borough: String? = null,
+    val municipality: String? = null,
+    @SerialName("city_district") val cityDistrict: String? = null,
     val county: String? = null,
     val state: String? = null,
     val country: String? = null,
