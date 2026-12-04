@@ -37,7 +37,7 @@ fun IllustratedLandscapeCanvas(
     isDay: Boolean = true,
     moonPhaseName: String = "Waxing Crescent",
     moonIllumination: Int = 35,
-    scrollProgress: Float = 0f,
+    scrollProgressProvider: () -> Float = { 0f },
     seasonalEvent: SeasonalEvent = SeasonalEvent.NONE,
     modifier: Modifier = Modifier,
 ) {
@@ -89,9 +89,11 @@ fun IllustratedLandscapeCanvas(
     )
 
     Canvas(modifier = modifier) {
+        val p = scrollProgressProvider().coerceIn(0f, 1f)
+        // Skip GPU work when scrolled past the hero and covered by the readability backdrop
+        if (p >= 0.99f) return@Canvas
         val w = size.width
         val h = size.height
-        val p = scrollProgress.coerceIn(0f, 1f)
         val effectiveNight = !isDay || condition == WeatherCondition.CLEAR_NIGHT
         val isSnowy = condition == WeatherCondition.SNOWY
         val isRainy = condition == WeatherCondition.RAINY || condition == WeatherCondition.THUNDERSTORM

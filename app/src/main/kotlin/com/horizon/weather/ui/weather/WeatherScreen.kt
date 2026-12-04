@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -197,7 +198,8 @@ fun WeatherScreenContent(
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val scrollBackdropAlpha by remember {
+    // Read ONLY in draw/graphicsLayer phases so scrolling triggers ZERO recompositions!
+    val scrollProgressState = remember {
         derivedStateOf {
             when (listState.firstVisibleItemIndex) {
                 0 -> (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 0.35f)
@@ -206,46 +208,47 @@ fun WeatherScreenContent(
             }
         }
     }
+    val rootBackdropBrush = remember(palette) {
+        Brush.verticalGradient(
+            0.0f to palette.skyTop,
+            0.42f to palette.lowerBackdropTop,
+            1.0f to palette.lowerBackdropBottom,
+        )
+    }
+    val scrollScrimBrush = remember(palette) {
+        Brush.verticalGradient(
+            0.0f to palette.lowerBackdropTop.copy(alpha = 0.94f),
+            0.55f to palette.lowerBackdropTop.copy(alpha = 0.97f),
+            1.0f to palette.lowerBackdropBottom.copy(alpha = 0.99f),
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to palette.skyTop,
-                    0.42f to palette.lowerBackdropTop,
-                    1.0f to palette.lowerBackdropBottom,
-                )
-            )
+            .background(rootBackdropBrush)
     ) {
-        // Full-bleed illustrated landscape in the upper portion (with subtle depth parallax on scroll)
+        // Full-bleed illustrated landscape in the upper portion (draw-phase parallax, zero recompositions)
         IllustratedLandscapeCanvas(
             condition = visualCondition,
             palette = palette,
             isDay = visualIsDay,
             moonPhaseName = snapshot.moonPhaseName,
             moonIllumination = snapshot.moonIllumination,
-            scrollProgress = scrollBackdropAlpha,
+            scrollProgressProvider = { scrollProgressState.value },
             seasonalEvent = activeSeasonalEvent,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(490.dp),
         )
 
-        // Smooth scroll-driven backdrop scrim so cards stay crisp and readable when scrolling down
-        if (scrollBackdropAlpha > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to palette.lowerBackdropTop.copy(alpha = scrollBackdropAlpha * 0.92f),
-                            0.55f to palette.lowerBackdropTop.copy(alpha = scrollBackdropAlpha * 0.96f),
-                            1.0f to palette.lowerBackdropBottom.copy(alpha = scrollBackdropAlpha * 0.98f),
-                        )
-                    )
-            )
-        }
+        // Smooth GPU-only scroll scrim so cards stay crisp and readable with zero recomposition jank
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = scrollProgressState.value }
+                .background(scrollScrimBrush)
+        )
 
         // Scrollable foreground content
         LazyColumn(
