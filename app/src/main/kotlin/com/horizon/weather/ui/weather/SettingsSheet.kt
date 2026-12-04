@@ -633,25 +633,28 @@ private fun AboutSettingsTab() {
 
         when (val res = updateResult) {
             is UpdateCheckResult.UpToDate -> {
+                val ver = res.currentVersion.removePrefix("v").removePrefix("V")
                 Text(
-                    text = "You're up to date (v${res.currentVersion}).",
+                    text = "You're up to date (v$ver).",
                     color = Color(0xFF69F0AE),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
             is UpdateCheckResult.NoReleasesYet -> {
+                val ver = res.currentVersion.removePrefix("v").removePrefix("V")
                 Text(
-                    text = "No releases published yet (v${res.currentVersion}).",
+                    text = "No releases published yet (v$ver).",
                     color = Color.White.copy(alpha = 0.72f),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 10.dp),
                 )
             }
             is UpdateCheckResult.UpdateAvailable -> {
+                val ver = res.latestVersion.removePrefix("v").removePrefix("V")
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Update available: v${res.latestVersion}",
+                    text = "Update available: v$ver",
                     color = Color(0xFFFFE082),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -668,7 +671,7 @@ private fun AboutSettingsTab() {
                         },
                 ) {
                     Text(
-                        text = "Download v${res.latestVersion} APK",
+                        text = "Download v$ver APK",
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
