@@ -42,7 +42,7 @@ fun IllustratedLandscapeCanvas(
     modifier: Modifier = Modifier,
 ) {
     val infinite = rememberInfiniteTransition(label = "weatherScene")
-    val drift by infinite.animateFloat(
+    val driftState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -51,7 +51,7 @@ fun IllustratedLandscapeCanvas(
         ),
         label = "cloudDrift",
     )
-    val particlePhase by infinite.animateFloat(
+    val particlePhaseState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -60,7 +60,7 @@ fun IllustratedLandscapeCanvas(
         ),
         label = "particles",
     )
-    val smokePhase by infinite.animateFloat(
+    val smokePhaseState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -69,7 +69,7 @@ fun IllustratedLandscapeCanvas(
         ),
         label = "chimneySmoke",
     )
-    val twinkle by infinite.animateFloat(
+    val twinkleState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -78,7 +78,7 @@ fun IllustratedLandscapeCanvas(
         ),
         label = "twinkle",
     )
-    val stormClock by infinite.animateFloat(
+    val stormClockState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -90,8 +90,13 @@ fun IllustratedLandscapeCanvas(
 
     Canvas(modifier = modifier) {
         val p = scrollProgressProvider().coerceIn(0f, 1f)
-        // Skip GPU work when scrolled past the hero and covered by the readability backdrop
+        // Skip reading animation states & GPU work when covered by the scroll backdrop
         if (p >= 0.99f) return@Canvas
+        val drift = driftState.value
+        val particlePhase = particlePhaseState.value
+        val smokePhase = smokePhaseState.value
+        val twinkle = twinkleState.value
+        val stormClock = stormClockState.value
         val w = size.width
         val h = size.height
         val effectiveNight = !isDay || condition == WeatherCondition.CLEAR_NIGHT

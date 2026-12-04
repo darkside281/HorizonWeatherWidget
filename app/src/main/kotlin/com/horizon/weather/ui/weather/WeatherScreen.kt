@@ -197,16 +197,10 @@ fun WeatherScreenContent(
         ?: if (state.seasonalDecorEnabled) autoSeasonalEvent else SeasonalEvent.NONE
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
+    val scrollState = rememberScrollState()
     // Read ONLY in draw/graphicsLayer phases so scrolling triggers ZERO recompositions!
-    val scrollProgressState = remember {
-        derivedStateOf {
-            when (listState.firstVisibleItemIndex) {
-                0 -> (listState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 0.35f)
-                1 -> (0.35f + (listState.firstVisibleItemScrollOffset / 280f) * 0.65f).coerceIn(0.35f, 1f)
-                else -> 1f
-            }
-        }
+    val scrollProgressProvider: () -> Float = {
+        (scrollState.value / 420f).coerceIn(0f, 1f)
     }
     val rootBackdropBrush = remember(palette) {
         Brush.verticalGradient(
@@ -235,7 +229,7 @@ fun WeatherScreenContent(
             isDay = visualIsDay,
             moonPhaseName = snapshot.moonPhaseName,
             moonIllumination = snapshot.moonIllumination,
-            scrollProgressProvider = { scrollProgressState.value },
+            scrollProgressProvider = scrollProgressProvider,
             seasonalEvent = activeSeasonalEvent,
             modifier = Modifier
                 .fillMaxWidth()
@@ -246,22 +240,21 @@ fun WeatherScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = scrollProgressState.value }
+                .graphicsLayer { alpha = scrollProgressProvider() }
                 .background(scrollScrimBrush)
         )
 
-        // Scrollable foreground content
-        LazyColumn(
-            state = listState,
+        // Scrollable foreground content (verticalScroll keeps WebView & cards alive with zero recycle stutter)
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 28.dp),
+                .navigationBarsPadding()
+                .verticalScroll(scrollState)
+                .padding(bottom = 28.dp),
         ) {
             // Top bar: Location + Unit toggle + Refresh
-            item {
-                Row(
+            Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -420,173 +413,150 @@ fun WeatherScreenContent(
                         }
                     }
                 }
-            }
 
             // Hero temperature block (left-aligned, mirroring the clean hierarchy)
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                ) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "${snapshot.tempC.formatTemp(state.unit)}°",
-                        color = Color.White,
-                        fontSize = 86.sp,
-                        fontWeight = FontWeight.Light,
-                        letterSpacing = (-3).sp,
-                        lineHeight = 88.sp,
-                    )
-                    Text(
-                        text = snapshot.condition.label,
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "↑ ${snapshot.highC.formatTemp(state.unit)}°  /  ↓ ${snapshot.lowC.formatTemp(state.unit)}°",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = "Feels like ${snapshot.feelsLikeC.formatTemp(state.unit)}°  •  ${snapshot.updatedLabel}",
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 13.sp,
-                    )
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "${snapshot.tempC.formatTemp(state.unit)}°",
+                    color = Color.White,
+                    fontSize = 86.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-3).sp,
+                    lineHeight = 88.sp,
+                )
+                Text(
+                    text = snapshot.condition.label,
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "↑ ${snapshot.highC.formatTemp(state.unit)}°  /  ↓ ${snapshot.lowC.formatTemp(state.unit)}°",
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = "Feels like ${snapshot.feelsLikeC.formatTemp(state.unit)}°  •  ${snapshot.updatedLabel}",
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 13.sp,
+                )
             }
 
             // Developer Weather Animation Override Bar (only shown when enabled in Options)
             if (state.devAnimationBarEnabled) {
-                item {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    DemoSceneSwitcherBar(
-                        isDemoMode = state.animationOverride != null,
-                        activeCondition = state.animationOverride ?: snapshot.condition,
-                        isNight = !visualIsDay,
-                        onToggleNight = onToggleNightOverride,
-                        seasonalOverride = state.seasonalOverride,
-                        onSelectSeasonal = onSetSeasonalOverride,
-                        onSelectLive = { onSetAnimationOverride(null) },
-                        onSelectDemo = { cond -> onSetAnimationOverride(cond) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
+                Spacer(modifier = Modifier.height(18.dp))
+                DemoSceneSwitcherBar(
+                    isDemoMode = state.animationOverride != null,
+                    activeCondition = state.animationOverride ?: snapshot.condition,
+                    isNight = !visualIsDay,
+                    onToggleNight = onToggleNightOverride,
+                    seasonalOverride = state.seasonalOverride,
+                    onSelectSeasonal = onSetSeasonalOverride,
+                    onSelectLive = { onSetAnimationOverride(null) },
+                    onSelectDemo = { cond -> onSetAnimationOverride(cond) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             // Error banner if offline
-            item {
-                AnimatedVisibility(visible = state.errorMessage != null) {
-                    Surface(
-                        color = Color(0x66D32F2F),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = state.errorMessage.orEmpty(),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
-                    }
+            AnimatedVisibility(visible = state.errorMessage != null) {
+                Surface(
+                    color = Color(0x66D32F2F),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = state.errorMessage.orEmpty(),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
                 }
             }
 
             // Severe Weather Alert Banner (when active)
             if (snapshot.alert != null) {
-                item {
-                    Spacer(modifier = Modifier.height(if (state.devAnimationBarEnabled) 36.dp else 82.dp))
-                    SevereWeatherAlertCard(
-                        alert = snapshot.alert,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
+                Spacer(modifier = Modifier.height(if (state.devAnimationBarEnabled) 36.dp else 82.dp))
+                SevereWeatherAlertCard(
+                    alert = snapshot.alert,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             // 1. Hourly forecast card (overlapping the horizon hills)
-            item {
-                val topGap = when {
-                    snapshot.alert != null -> 14.dp
-                    state.devAnimationBarEnabled -> 48.dp
-                    else -> 94.dp
-                }
-                Spacer(modifier = Modifier.height(topGap))
-                HourlyForecastCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    unit = state.unit,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+            val topGap = when {
+                snapshot.alert != null -> 14.dp
+                state.devAnimationBarEnabled -> 48.dp
+                else -> 94.dp
             }
+            Spacer(modifier = Modifier.height(topGap))
+            HourlyForecastCard(
+                snapshot = snapshot,
+                palette = palette,
+                unit = state.unit,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // 2. 10-day forecast card
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                DailyForecastCard(
-                    daily = snapshot.daily,
-                    palette = palette,
-                    unit = state.unit,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            DailyForecastCard(
+                daily = snapshot.daily,
+                palette = palette,
+                unit = state.unit,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // 3. Precipitation bar chart card
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                PrecipitationCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            PrecipitationCard(
+                snapshot = snapshot,
+                palette = palette,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // 4. Interactive Live Weather Radar card
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                InteractiveRadarCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    onOpenFullscreen = { isRadarFullscreen = true },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            InteractiveRadarCard(
+                snapshot = snapshot,
+                palette = palette,
+                onOpenFullscreen = { isRadarFullscreen = true },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // Air Quality & Pollen card
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                AirQualityPollenCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            AirQualityPollenCard(
+                snapshot = snapshot,
+                palette = palette,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // Sunrise / Sunset & Moon Phase card
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                SunMoonCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            SunMoonCard(
+                snapshot = snapshot,
+                palette = palette,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
 
             // 3x2 Expanded Weather details grid (Wind & Gusts, Pressure, Humidity, UV, Visibility, Feels Like)
-            item {
-                Spacer(modifier = Modifier.height(14.dp))
-                ExpandedMetricsGrid(
-                    snapshot = snapshot,
-                    palette = palette,
-                    unit = state.unit,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            ExpandedMetricsGrid(
+                snapshot = snapshot,
+                palette = palette,
+                unit = state.unit,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         if (state.isOptionsOpen) {
