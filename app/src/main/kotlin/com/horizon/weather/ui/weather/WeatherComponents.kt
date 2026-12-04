@@ -795,6 +795,8 @@ fun DemoSceneSwitcherBar(
     onToggleNight: (() -> Unit)? = null,
     seasonalOverride: SeasonalEvent? = null,
     onSelectSeasonal: ((SeasonalEvent?) -> Unit)? = null,
+    windOverrideKmh: Int? = null,
+    onSelectWind: ((Int?) -> Unit)? = null,
     onSelectLive: () -> Unit,
     onSelectDemo: (WeatherCondition) -> Unit,
     modifier: Modifier = Modifier,
@@ -861,6 +863,28 @@ fun DemoSceneSwitcherBar(
                     selected = seasonalOverride == SeasonalEvent.EASTER,
                     onClick = { onSelectSeasonal(SeasonalEvent.EASTER) },
                 )
+            }
+        }
+        if (onSelectWind != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    null to "Live Wind",
+                    5 to "Calm",
+                    24 to "Breezy",
+                    42 to "Windy",
+                    65 to "Gale",
+                ).forEach { (kmh, label) ->
+                    SceneChip(
+                        label = label,
+                        selected = windOverrideKmh == kmh,
+                        onClick = { onSelectWind(kmh) },
+                    )
+                }
             }
         }
     }

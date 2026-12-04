@@ -37,6 +37,8 @@ fun IllustratedLandscapeCanvas(
     isDay: Boolean = true,
     moonPhaseName: String = "Waxing Crescent",
     moonIllumination: Int = 35,
+    windKmh: Int = 10,
+    windDirectionDeg: Int = 225,
     scrollProgressProvider: () -> Float = { 0f },
     seasonalEvent: SeasonalEvent = SeasonalEvent.NONE,
     modifier: Modifier = Modifier,
@@ -253,7 +255,9 @@ fun IllustratedLandscapeCanvas(
                 lightningIntensity = activeLightningIntensity,
             )
 
-            // 8. Animated Rising Chimney Smoke (night themes only, exact pixel alignment with cabin chimney)
+            // 8. Animated Rising Chimney Smoke (night themes only, reacts to live wind speed & direction)
+            val windFactor = ((windKmh - 8f) / 42f).coerceIn(0f, 1f)
+            val windSign = if (windDirectionDeg in 0..179) -1f else 1f
             val cabinX = w * 0.77f
             val cabinY = h * 0.755f
             val cabinScale = w * 0.068f
@@ -265,6 +269,8 @@ fun IllustratedLandscapeCanvas(
                     scale = cabinScale,
                     phase = smokePhase,
                     isNight = effectiveNight,
+                    windFactor = windFactor,
+                    windSign = windSign,
                 )
             }
 
@@ -297,9 +303,10 @@ fun IllustratedLandscapeCanvas(
                 )
             }
 
-            // 10. Unified Pine Tree Clusters (left & right ridges, with wind sway during storms & snow caps during snow)
-            val windLean = if (condition == WeatherCondition.THUNDERSTORM) {
-                sin(particlePhase * 2.0 * PI).toFloat() * 5.5f + 5.0f
+            // 10. Unified Pine Tree Clusters (sways naturally with live wind speed & storms)
+            val effectiveWind = if (condition == WeatherCondition.THUNDERSTORM) maxOf(windFactor, 0.85f) else windFactor
+            val windLean = if (effectiveWind > 0.12f) {
+                (sin(particlePhase * 2.0 * PI).toFloat() * 4.5f + 4.5f) * effectiveWind * windSign
             } else {
                 0f
             }
@@ -490,19 +497,29 @@ private fun DrawScope.drawChimneySmoke(
     scale: Float,
     phase: Float,
     isNight: Boolean,
+    windFactor: Float = 0f,
+    windSign: Float = 1f,
 ) {
     val smokeColor = if (isNight) Color(0xFFB8CCE0) else Color(0xFFF5F9FC)
-    val puffs = 5
+    val puffs = if (windFactor > 0.45f) 7 else 5
+    // Longer horizontal travel in wind naturally speeds up each puff without frantic cycling
     for (i in 0 until puffs) {
         val p = (phase + i / puffs.toFloat()) % 1f
-        val rise = p * scale * 2.5f
-        val sway = sin(p * 2.0 * PI + i).toFloat() * scale * 0.22f + p * scale * 0.55f
+        val rise = p * scale * (2.5f - windFactor * 1.75f)
+        val blow = p * scale * (0.55f + windFactor * 3.4f) * windSign
+        val curl = sin(p * 2.0 * PI + i).toFloat() * scale * (0.22f * (1f - windFactor * 0.45f))
         val radius = scale * (0.14f + p * 0.32f)
-        val alpha = (p * 4f).coerceIn(0f, 1f) * ((1f - p) * 1.4f).coerceIn(0f, 1f) * 0.42f
-        drawCircle(
+        val rx = radius * (1f + windFactor * 1.15f)
+        val ry = radius * (1f - windFactor * 0.32f)
+        val alpha = (p * 4f).coerceIn(0f, 1f) *
+            ((1f - p) * (1.4f - windFactor * 0.2f)).coerceIn(0f, 1f) *
+            (0.42f * (1f - windFactor * 0.22f))
+        val cx = chimneyX + blow + curl
+        val cy = chimneyTopY - rise
+        drawOval(
             color = smokeColor.copy(alpha = alpha),
-            radius = radius,
-            center = Offset(chimneyX + sway, chimneyTopY - rise),
+            topLeft = Offset(cx - rx, cy - ry),
+            size = Size(rx * 2f, ry * 2f),
         )
     }
 }

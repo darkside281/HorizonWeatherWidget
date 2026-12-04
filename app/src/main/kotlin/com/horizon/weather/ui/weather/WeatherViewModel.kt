@@ -39,6 +39,7 @@ data class WeatherUiState(
     val isNightOverride: Boolean? = null,
     val seasonalDecorEnabled: Boolean = true,
     val seasonalOverride: SeasonalEvent? = null,
+    val windOverrideKmh: Int? = null,
     val locationMode: LocationMode = LocationMode.AUTOMATIC,
     val widgetLocation: SavedLocation? = null,
     val refreshIntervalMinutes: Int = 30,
@@ -148,6 +149,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 animationOverride = if (next) it.animationOverride else null,
                 isNightOverride = if (next) it.isNightOverride else null,
                 seasonalOverride = if (next) it.seasonalOverride else null,
+                windOverrideKmh = if (next) it.windOverrideKmh else null,
             )
         }
     }
@@ -160,6 +162,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setSeasonalOverride(event: SeasonalEvent?) {
         _uiState.update { it.copy(seasonalOverride = event) }
+    }
+
+    fun setWindOverride(kmh: Int?) {
+        _uiState.update { it.copy(windOverrideKmh = kmh) }
     }
 
     fun setAnimationOverride(condition: WeatherCondition?) {
