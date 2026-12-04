@@ -69,7 +69,10 @@ import com.horizon.weather.model.AlertSeverity
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherAlert
 import com.horizon.weather.model.WeatherSnapshot
+import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
+import com.horizon.weather.model.formatVisibility
+import com.horizon.weather.model.formatWind
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -773,6 +776,7 @@ fun ExpandedMetricsGrid(
     snapshot: WeatherSnapshot,
     palette: WeatherPalette,
     unit: TempUnit,
+    windUnit: WindUnit = WindUnit.KMH,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -786,8 +790,8 @@ fun ExpandedMetricsGrid(
             ExtraMetricTile(
                 icon = Icons.Rounded.Air,
                 label = "Wind & Gusts",
-                value = "${snapshot.windKmh} km/h",
-                detail = "${snapshot.windCompass} • Gusts ${snapshot.windGustsKmh} km/h",
+                value = "${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                detail = "${snapshot.windCompass} • Gusts ${snapshot.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
@@ -836,7 +840,7 @@ fun ExpandedMetricsGrid(
             ExtraMetricTile(
                 icon = Icons.Rounded.Visibility,
                 label = "Visibility",
-                value = "${snapshot.visibilityKm} km",
+                value = "${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel}",
                 detail = if (snapshot.visibilityKm >= 15) "Crystal clear" else "Reduced haze",
                 palette = palette,
                 modifier = Modifier.weight(1f),

@@ -15,6 +15,8 @@ import com.horizon.weather.R
 import com.horizon.weather.data.WeatherPreferences
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.formatTemp
+import com.horizon.weather.model.formatVisibility
+import com.horizon.weather.model.formatWind
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -194,6 +196,7 @@ private fun buildMaterialPebbleViews(context: Context, minHeightDp: Int = 110): 
 private fun buildFrostedDashboardViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_frosted_dashboard)
@@ -222,7 +225,7 @@ private fun buildFrostedDashboardViews(context: Context): RemoteViews {
         ?: 0
     views.setTextViewText(R.id.frosted_rain_pill, "Rain $rainChance%")
     views.setTextViewText(R.id.frosted_humidity, "Humidity ${snapshot.humidity}%")
-    views.setTextViewText(R.id.frosted_wind, "Wind ${snapshot.windKmh} km/h")
+    views.setTextViewText(R.id.frosted_wind, "Wind ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}")
 
     views.setTextViewTextSize(R.id.frosted_condition_temp, TypedValue.COMPLEX_UNIT_SP, 18f * scale)
     views.setTextViewTextSize(R.id.frosted_location, TypedValue.COMPLEX_UNIT_SP, 12f * scale)
@@ -257,6 +260,7 @@ private fun buildFrostedDashboardViews(context: Context): RemoteViews {
 private fun buildProCompassViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_pro_compass)
@@ -279,9 +283,10 @@ private fun buildProCompassViews(context: Context): RemoteViews {
     views.setTextViewText(R.id.pro_precip_pct, "$rainChance%")
     views.setTextViewText(R.id.pro_pressure, "${snapshot.pressureHpa} hPa")
     views.setTextViewText(R.id.pro_wind_dir, snapshot.windCompass)
-    views.setTextViewText(R.id.pro_wind_spd, "${snapshot.windKmh}")
+    views.setTextViewText(R.id.pro_wind_spd, "${snapshot.windKmh.formatWind(windUnit)}")
+    views.setTextViewText(R.id.pro_wind_unit, windUnit.speedLabel)
     views.setTextViewText(R.id.pro_humidity, "${snapshot.humidity}%")
-    views.setTextViewText(R.id.pro_visibility, "${snapshot.visibilityKm} km")
+    views.setTextViewText(R.id.pro_visibility, "${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel}")
 
     views.setTextViewTextSize(R.id.pro_temp, TypedValue.COMPLEX_UNIT_SP, 30f * scale)
     views.setTextViewTextSize(R.id.pro_clock, TypedValue.COMPLEX_UNIT_SP, 26f * scale)
@@ -309,6 +314,7 @@ private fun buildProCompassViews(context: Context): RemoteViews {
 private fun buildClassicSlateViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_classic_slate)
@@ -322,7 +328,7 @@ private fun buildClassicSlateViews(context: Context): RemoteViews {
         R.id.slate_cond_range,
         "${snapshot.condition.shortLabel} ${snapshot.lowC.formatTemp(unit)}°/${snapshot.highC.formatTemp(unit)}°",
     )
-    views.setTextViewText(R.id.slate_wind, "Wind: ${snapshot.windCompass}, ${snapshot.windKmh} km/h")
+    views.setTextViewText(R.id.slate_wind, "Wind: ${snapshot.windCompass}, ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}")
     views.setImageViewResource(R.id.slate_icon, snapshot.condition.toExtraIconRes())
 
     views.setTextViewTextSize(R.id.slate_location, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
@@ -421,6 +427,7 @@ class TabletGlassWidgetReceiver : AppWidgetProvider() {
 private fun buildTabletTransparentViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_tablet_transparent)
@@ -439,7 +446,7 @@ private fun buildTabletTransparentViews(context: Context): RemoteViews {
     views.setTextViewText(R.id.tab_trans_temp, "${snapshot.tempC.formatTemp(unit)}°")
     views.setTextViewText(
         R.id.tab_trans_details,
-        "Feels ${snapshot.feelsLikeC.formatTemp(unit)}°  •  Wind ${snapshot.windKmh} km/h ${snapshot.windCompass}  •  Rain $rainChance%",
+        "Feels ${snapshot.feelsLikeC.formatTemp(unit)}°  •  Wind ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel} ${snapshot.windCompass}  •  Rain $rainChance%",
     )
     views.setTextViewText(R.id.tab_trans_sun, "↑ ${snapshot.sunriseLabel}   ↓ ${snapshot.sunsetLabel}")
 
@@ -475,6 +482,7 @@ private fun buildTabletTransparentViews(context: Context): RemoteViews {
 private fun buildTabletGlassViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_tablet_glass)
@@ -502,7 +510,7 @@ private fun buildTabletGlassViews(context: Context): RemoteViews {
         ?: snapshot.daily.firstOrNull()?.precipChance
         ?: 0
     views.setTextViewText(R.id.tab_glass_rain, "$rainChance%")
-    views.setTextViewText(R.id.tab_glass_wind, "${snapshot.windKmh} km/h ${snapshot.windCompass}")
+    views.setTextViewText(R.id.tab_glass_wind, "${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel} ${snapshot.windCompass}")
     views.setTextViewText(R.id.tab_glass_humidity, "${snapshot.humidity}%")
     views.setTextViewText(R.id.tab_glass_pressure, "${snapshot.pressureHpa}")
 

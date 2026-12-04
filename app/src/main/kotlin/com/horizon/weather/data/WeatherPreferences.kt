@@ -6,6 +6,7 @@ import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
+import com.horizon.weather.model.WindUnit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -22,11 +23,15 @@ object WeatherPreferences {
     private const val KEY_SAVED_LOCATIONS = "saved_locations_json"
     private const val KEY_LOCATION_MODE = "location_mode"
     private const val KEY_TEMP_UNIT = "temp_unit"
+    private const val KEY_WIND_UNIT = "wind_unit"
     private const val KEY_REFRESH_INTERVAL_MIN = "refresh_interval_minutes"
     private const val KEY_DEV_ANIM_BAR = "dev_animation_bar_enabled"
     private const val KEY_WIDGET_SHOW_CLOCK = "widget_show_clock"
     private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
     private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
+    private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
+    private const val KEY_LAST_NOTIF_KEY = "last_alert_notif_key"
+    private const val KEY_LAST_NOTIF_TIME = "last_alert_notif_time"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -188,5 +193,44 @@ object WeatherPreferences {
     fun loadSeasonalDecorEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_SEASONAL_DECOR, true)
+    }
+
+    fun saveWindUnit(context: Context, unit: WindUnit) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_WIND_UNIT, unit.name)
+            .apply()
+    }
+
+    fun loadWindUnit(context: Context): WindUnit {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_WIND_UNIT, WindUnit.KMH.name)
+        return runCatching { WindUnit.valueOf(raw ?: WindUnit.KMH.name) }
+            .getOrDefault(WindUnit.KMH)
+    }
+
+    fun saveAlertNotificationsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ALERT_NOTIFICATIONS, enabled)
+            .apply()
+    }
+
+    fun loadAlertNotificationsEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ALERT_NOTIFICATIONS, false)
+    }
+
+    fun saveLastNotification(context: Context, key: String, timestampMs: Long) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_NOTIF_KEY, key)
+            .putLong(KEY_LAST_NOTIF_TIME, timestampMs)
+            .apply()
+    }
+
+    fun loadLastNotification(context: Context): Pair<String, Long> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return (prefs.getString(KEY_LAST_NOTIF_KEY, "").orEmpty()) to prefs.getLong(KEY_LAST_NOTIF_TIME, 0L)
     }
 }

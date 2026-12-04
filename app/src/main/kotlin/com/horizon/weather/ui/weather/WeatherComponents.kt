@@ -1,5 +1,6 @@
 package com.horizon.weather.ui.weather
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,6 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +57,10 @@ import com.horizon.weather.model.SeasonalEvent
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
+import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
+import com.horizon.weather.model.formatWind
+import java.util.Locale
 
 @Composable
 fun GlassWeatherCard(
@@ -336,101 +344,167 @@ fun DailyForecastCard(
     daily: List<DailyPoint>,
     palette: WeatherPalette,
     unit: TempUnit,
+    windUnit: WindUnit = WindUnit.KMH,
     modifier: Modifier = Modifier,
 ) {
     val weekMin = daily.minOfOrNull { it.lowC } ?: 0
     val weekMax = daily.maxOfOrNull { it.highC } ?: 30
     val span = (weekMax - weekMin).coerceAtLeast(1).toFloat()
+    var expandedIndex by remember { mutableStateOf<Int?>(null) }
 
     GlassWeatherCard(palette = palette, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
-            Text(
-                text = "${daily.size}-day forecast",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            daily.forEach { day ->
-                Row(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${daily.size}-day forecast",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "Tap day for details",
+                    color = Color.White.copy(alpha = 0.52f),
+                    fontSize = 10.sp,
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            daily.forEachIndexed { idx, day ->
+                val isExpanded = expandedIndex == idx
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { expandedIndex = if (isExpanded) null else idx },
                 ) {
-                    Text(
-                        text = day.dayLabel,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.width(46.dp),
-                    )
-                    WeatherGlyph(condition = day.condition, size = 20.dp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${day.precipChance}%",
-                        color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
-                        fontSize = 11.sp,
-                        modifier = Modifier.width(30.dp),
-                    )
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.width(68.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Air,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.65f),
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "${day.windKmh} ${day.windCompass}",
-                            color = Color.White.copy(alpha = 0.80f),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                        )
-                    }
-                    Text(
-                        text = "${day.lowC.formatTemp(unit)}°",
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(30.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    // Temperature range bar
-                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .fillMaxWidth()
+                            .padding(vertical = 7.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val startFrac = ((day.lowC - weekMin) / span).coerceIn(0f, 0.9f)
-                        val endFrac = ((day.highC - weekMin) / span).coerceIn(startFrac + 0.1f, 1f)
-                        Canvas(modifier = Modifier.matchParentSize()) {
-                            val sx = size.width * startFrac
-                            val ex = size.width * endFrac
-                            drawRoundRect(
-                                brush = Brush.horizontalGradient(
-                                    listOf(palette.precipBarTop, Color(0xFFFFD685))
-                                ),
-                                topLeft = Offset(sx, 0f),
-                                size = Size((ex - sx).coerceAtLeast(8f), size.height),
-                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        Text(
+                            text = day.dayLabel,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.width(46.dp),
+                        )
+                        WeatherGlyph(condition = day.condition, size = 20.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${day.precipChance}%",
+                            color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            modifier = Modifier.width(30.dp),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.width(68.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Air,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.65f),
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "${day.windKmh.formatWind(windUnit)} ${day.windCompass}",
+                                color = Color.White.copy(alpha = 0.80f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
                             )
                         }
+                        Text(
+                            text = "${day.lowC.formatTemp(unit)}°",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(30.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        // Temperature range bar
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
+                        ) {
+                            val startFrac = ((day.lowC - weekMin) / span).coerceIn(0f, 0.9f)
+                            val endFrac = ((day.highC - weekMin) / span).coerceIn(startFrac + 0.1f, 1f)
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val sx = size.width * startFrac
+                                val ex = size.width * endFrac
+                                drawRoundRect(
+                                    brush = Brush.horizontalGradient(
+                                        listOf(palette.precipBarTop, Color(0xFFFFD685))
+                                    ),
+                                    topLeft = Offset(sx, 0f),
+                                    size = Size((ex - sx).coerceAtLeast(8f), size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${day.highC.formatTemp(unit)}°",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(30.dp),
+                        )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${day.highC.formatTemp(unit)}°",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.width(30.dp),
-                    )
+
+                    AnimatedVisibility(visible = isExpanded) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.20f))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "Rain ${String.format(Locale.getDefault(), "%.1f", day.precipMm)} mm (${day.precipChance}%)",
+                                    color = Color(0xFFB3E5FC),
+                                    fontSize = 11.sp,
+                                )
+                                Text(
+                                    text = "Gusts ${day.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "UV Peak ${String.format(Locale.getDefault(), "%.1f", day.uvMax)}",
+                                    color = Color(0xFFFFE082),
+                                    fontSize = 11.sp,
+                                )
+                                if (day.sunriseLabel.isNotBlank() && day.sunsetLabel.isNotBlank()) {
+                                    Text(
+                                        text = "↑ ${day.sunriseLabel}  •  ↓ ${day.sunsetLabel}",
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -56,6 +56,7 @@ import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
 import com.horizon.weather.model.formatTemp
+import com.horizon.weather.model.formatWind
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -222,6 +223,7 @@ class ClockWeatherWidgetReceiver : AppWidgetProvider() {
 private fun buildClockWeatherRemoteViews(context: Context): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val views = RemoteViews(context.packageName, R.layout.widget_clock_weather_live)
@@ -410,6 +412,7 @@ class TransparentCompactWidgetReceiver : AppWidgetProvider() {
 private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean): RemoteViews {
     val snapshot = WeatherPreferences.loadWidgetSnapshot(context)
     val unit = WeatherPreferences.loadTempUnit(context)
+    val windUnit = WeatherPreferences.loadWindUnit(context)
     val showClock = WeatherPreferences.loadWidgetShowClock(context)
     val scale = WeatherPreferences.loadWidgetTextScale(context)
     val layoutId = if (includeDaily) {
@@ -451,7 +454,10 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
     views.setTextViewText(R.id.widget_location, "➤ $fullLoc")
     views.setTextViewText(R.id.widget_date, dateText)
     views.setTextViewText(R.id.widget_condition, snapshot.condition.label)
-    views.setTextViewText(R.id.widget_wind, "💨 ${snapshot.windCompass}\n${snapshot.windKmh}–${snapshot.windGustsKmh} km/h")
+    views.setTextViewText(
+        R.id.widget_wind,
+        "💨 ${snapshot.windCompass}\n${snapshot.windKmh.formatWind(windUnit)}–${snapshot.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+    )
     views.setTextViewText(R.id.widget_rain, "☂ $rainChance%\n${String.format(locale, "%.1f mm", rainMm)}")
     views.setImageViewResource(R.id.widget_icon, snapshot.condition.toIconRes())
     views.setTextViewText(R.id.widget_temp, "${snapshot.tempC.formatTemp(unit)}°")

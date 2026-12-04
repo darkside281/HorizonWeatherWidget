@@ -82,8 +82,9 @@ class WeatherRefreshWorker(
             }
         }
 
-        // 3. Recompose / update all placed Horizon widgets
+        // 3. Recompose / update all placed Horizon widgets & send optional alert notifications
         updateAllHorizonWidgets(applicationContext)
+        WeatherNotificationHelper.maybeNotify(applicationContext, refreshedAppSnap)
 
         return if (anyFetchFailed && runAttemptCount < 3) {
             Result.retry()

@@ -17,6 +17,7 @@ import com.horizon.weather.model.SeasonalEvent
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
+import com.horizon.weather.model.WindUnit
 import com.horizon.weather.widget.WidgetRefreshScheduler
 import com.horizon.weather.widget.updateAllHorizonWidgets
 import kotlinx.coroutines.Job
@@ -44,6 +45,8 @@ data class WeatherUiState(
     val widgetShowClock: Boolean = true,
     val widgetTextScale: Float = 1.0f,
     val unit: TempUnit = TempUnit.CELSIUS,
+    val windUnit: WindUnit = WindUnit.KMH,
+    val alertNotificationsEnabled: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isOptionsOpen: Boolean = false,
@@ -67,10 +70,12 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedSnapshot = WeatherPreferences.loadSnapshotOrNull(application)
         val savedMode = WeatherPreferences.loadLocationMode(application)
         val savedUnit = WeatherPreferences.loadTempUnit(application)
+        val savedWindUnit = WeatherPreferences.loadWindUnit(application)
         val savedWidgetLoc = WeatherPreferences.loadWidgetLocation(application)
         val savedInterval = WeatherPreferences.loadRefreshIntervalMinutes(application)
         val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
         val savedSeasonalDecor = WeatherPreferences.loadSeasonalDecorEnabled(application)
+        val savedAlertNotifs = WeatherPreferences.loadAlertNotificationsEnabled(application)
         val savedShowClock = WeatherPreferences.loadWidgetShowClock(application)
         val savedTextScale = WeatherPreferences.loadWidgetTextScale(application)
 
@@ -80,10 +85,12 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 savedLocations = savedLocations,
                 locationMode = savedMode,
                 unit = savedUnit,
+                windUnit = savedWindUnit,
                 widgetLocation = savedWidgetLoc,
                 refreshIntervalMinutes = savedInterval,
                 devAnimationBarEnabled = savedDevBar,
                 seasonalDecorEnabled = savedSeasonalDecor,
+                alertNotificationsEnabled = savedAlertNotifs,
                 widgetShowClock = savedShowClock,
                 widgetTextScale = savedTextScale,
                 isDemoMode = false,
@@ -322,6 +329,26 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             updateAllHorizonWidgets(getApplication())
         }
+    }
+
+    fun setWindUnit(unit: WindUnit) {
+        WeatherPreferences.saveWindUnit(getApplication(), unit)
+        _uiState.update { it.copy(windUnit = unit) }
+        viewModelScope.launch {
+            updateAllHorizonWidgets(getApplication())
+        }
+    }
+
+    fun setAlertNotificationsEnabled(enabled: Boolean) {
+        WeatherPreferences.saveAlertNotificationsEnabled(getApplication(), enabled)
+        _uiState.update { it.copy(alertNotificationsEnabled = enabled) }
+    }
+
+    fun selectAdjacentLocation(delta: Int) {
+        val list = _uiState.value.savedLocations
+        if (list.size <= 1) return
+        val next = (_uiState.value.selectedLocationIndex + delta + list.size) % list.size
+        selectSavedLocation(next)
     }
 
     fun openSearch() {

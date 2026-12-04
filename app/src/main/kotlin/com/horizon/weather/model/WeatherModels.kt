@@ -97,6 +97,11 @@ data class DailyPoint(
     val precipChance: Int,
     val windKmh: Int = 14,
     val windCompass: String = "SW",
+    val precipMm: Float = 0f,
+    val uvMax: Float = 2f,
+    val windGustsKmh: Int = 20,
+    val sunriseLabel: String = "",
+    val sunsetLabel: String = "",
 )
 
 @Serializable
@@ -152,9 +157,24 @@ enum class TempUnit(val symbol: String) {
     FAHRENHEIT("°F"),
 }
 
+enum class WindUnit(val speedLabel: String, val distLabel: String) {
+    KMH("km/h", "km"),
+    MPH("mph", "mi"),
+}
+
 fun Int.formatTemp(unit: TempUnit): Int = when (unit) {
     TempUnit.CELSIUS -> this
     TempUnit.FAHRENHEIT -> ((this * 9.0 / 5.0) + 32.0).toInt()
+}
+
+fun Int.formatWind(unit: WindUnit): Int = when (unit) {
+    WindUnit.KMH -> this
+    WindUnit.MPH -> (this * 0.621371).toInt()
+}
+
+fun Int.formatVisibility(unit: WindUnit): Int = when (unit) {
+    WindUnit.KMH -> this
+    WindUnit.MPH -> (this * 0.621371).toInt().coerceAtLeast(1)
 }
 
 fun degreesToCompass(deg: Int): String {

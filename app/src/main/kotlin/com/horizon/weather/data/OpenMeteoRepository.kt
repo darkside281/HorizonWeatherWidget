@@ -57,7 +57,7 @@ class OpenMeteoRepository {
             append("?latitude=${location.latitude}&longitude=${location.longitude}")
             append("&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure")
             append("&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index")
-            append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant")
+            append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant")
             append("&timezone=auto&forecast_days=10")
         }
         val body = httpGet(forecastUrl)
@@ -128,6 +128,7 @@ class OpenMeteoRepository {
             }
         }
 
+        val dailyTimeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val dailyList = dto.daily.time.indices.map { i ->
             val date = runCatching { LocalDate.parse(dto.daily.time[i]) }.getOrNull()
             val dayName = when (i) {
@@ -135,6 +136,12 @@ class OpenMeteoRepository {
                 else -> date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale.US) ?: "Day ${i + 1}"
             }
             val windDir = dto.daily.windDirectionDominant.getOrElse(i) { 225.0 }.roundToInt()
+            val daySunrise = dto.daily.sunrise.getOrNull(i)?.let {
+                runCatching { LocalDateTime.parse(it).format(dailyTimeFmt).lowercase() }.getOrNull()
+            }.orEmpty()
+            val daySunset = dto.daily.sunset.getOrNull(i)?.let {
+                runCatching { LocalDateTime.parse(it).format(dailyTimeFmt).lowercase() }.getOrNull()
+            }.orEmpty()
             DailyPoint(
                 dayLabel = dayName,
                 condition = mapWmoCode(dto.daily.weatherCode.getOrElse(i) { 0 }, isDay = true, isGoldenHour = false),
@@ -143,6 +150,11 @@ class OpenMeteoRepository {
                 precipChance = dto.daily.precipProbMax.getOrElse(i) { 0 },
                 windKmh = dto.daily.windSpeedMax.getOrElse(i) { 12.0 }.roundToInt(),
                 windCompass = degreesToCompass(windDir),
+                precipMm = dto.daily.precipSum.getOrElse(i) { 0.0 }.toFloat(),
+                uvMax = dto.daily.uvIndexMax.getOrElse(i) { 2.0 }.toFloat(),
+                windGustsKmh = dto.daily.windGustsMax.getOrElse(i) { 18.0 }.roundToInt(),
+                sunriseLabel = daySunrise,
+                sunsetLabel = daySunset,
             )
         }
 
@@ -392,7 +404,10 @@ private data class DailyDto(
     val sunrise: List<String> = emptyList(),
     val sunset: List<String> = emptyList(),
     @SerialName("precipitation_probability_max") val precipProbMax: List<Int> = emptyList(),
+    @SerialName("precipitation_sum") val precipSum: List<Double> = emptyList(),
+    @SerialName("uv_index_max") val uvIndexMax: List<Double> = emptyList(),
     @SerialName("wind_speed_10m_max") val windSpeedMax: List<Double> = emptyList(),
+    @SerialName("wind_gusts_10m_max") val windGustsMax: List<Double> = emptyList(),
     @SerialName("wind_direction_10m_dominant") val windDirectionDominant: List<Double> = emptyList(),
 )
 

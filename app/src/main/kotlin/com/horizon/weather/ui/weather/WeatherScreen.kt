@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -11,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -65,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +91,7 @@ import com.horizon.weather.model.SeasonalEvent
 import kotlinx.coroutines.launch
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
+import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
 import com.horizon.weather.ui.theme.HorizonWeatherTheme
 
@@ -119,11 +125,39 @@ fun WeatherScreen(
         }
     }
 
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        viewModel.setAlertNotificationsEnabled(granted)
+    }
+
+    val toggleAlertNotifications = {
+        val next = !state.alertNotificationsEnabled
+        if (!next) {
+            viewModel.setAlertNotificationsEnabled(false)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                viewModel.setAlertNotificationsEnabled(true)
+            } else {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            viewModel.setAlertNotificationsEnabled(true)
+        }
+    }
+
     WeatherScreenContent(
         state = state,
         onSelectLive = viewModel::selectLiveMode,
         onSelectDemo = viewModel::selectDemoScene,
         onToggleUnit = viewModel::toggleUnit,
+        onSelectWindUnit = viewModel::setWindUnit,
+        onToggleAlertNotifications = toggleAlertNotifications,
+        onSwipeLocation = viewModel::selectAdjacentLocation,
         onRefresh = {
             if (state.locationMode == LocationMode.AUTOMATIC) triggerGpsLookup() else viewModel.refreshLiveWeather()
         },
@@ -156,12 +190,16 @@ fun WeatherScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeatherScreenContent(
     state: WeatherUiState,
     onSelectLive: () -> Unit,
     onSelectDemo: (WeatherCondition) -> Unit,
     onToggleUnit: () -> Unit,
+    onSelectWindUnit: (WindUnit) -> Unit = {},
+    onToggleAlertNotifications: () -> Unit = {},
+    onSwipeLocation: (Int) -> Unit = {},
     onRefresh: () -> Unit,
     onUseGps: () -> Unit = {},
     onOpenOptions: () -> Unit = {},
@@ -245,15 +283,21 @@ fun WeatherScreenContent(
                 .background(scrollScrimBrush)
         )
 
-        // Scrollable foreground content (verticalScroll keeps WebView & cards alive with zero recycle stutter)
-        Column(
+        // Scrollable foreground content with Pull-to-Refresh (verticalScroll keeps WebView & cards alive)
+        PullToRefreshBox(
+            isRefreshing = state.isLoading,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(scrollState)
-                .padding(bottom = 28.dp),
+                .navigationBarsPadding(),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(bottom = 28.dp),
+            ) {
             // Top bar: Location + Search + Options + GPS + Unit + Refresh
             Row(
                 modifier = Modifier
@@ -403,10 +447,26 @@ fun WeatherScreenContent(
                     }
                 }
 
-            // Hero temperature block (left-aligned, mirroring the clean hierarchy)
+            // Hero temperature block (left-aligned; swipe horizontally when 2+ cities saved)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pointerInput(state.savedLocations.size) {
+                        if (state.savedLocations.size > 1) {
+                            var totalDrag = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDrag = 0f },
+                                onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                                onDragEnd = {
+                                    if (totalDrag < -90f) {
+                                        onSwipeLocation(1)
+                                    } else if (totalDrag > 90f) {
+                                        onSwipeLocation(-1)
+                                    }
+                                },
+                            )
+                        }
+                    }
                     .padding(horizontal = 24.dp),
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -436,6 +496,24 @@ fun WeatherScreenContent(
                     color = Color.White.copy(alpha = 0.78f),
                     fontSize = 13.sp,
                 )
+                if (state.savedLocations.size > 1) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(state.savedLocations.size) { idx ->
+                            val active = idx == state.selectedLocationIndex
+                            Box(
+                                modifier = Modifier
+                                    .size(if (active) 7.dp else 5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = if (active) 0.95f else 0.40f))
+                                    .clickable { onSelectLocation(idx) }
+                            )
+                        }
+                    }
+                }
             }
 
             // Developer Weather Animation Override Bar (only shown when enabled in Options)
@@ -502,6 +580,7 @@ fun WeatherScreenContent(
                 daily = snapshot.daily,
                 palette = palette,
                 unit = state.unit,
+                windUnit = state.windUnit,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -544,8 +623,10 @@ fun WeatherScreenContent(
                 snapshot = snapshot,
                 palette = palette,
                 unit = state.unit,
+                windUnit = state.windUnit,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+            }
         }
 
         if (state.isOptionsOpen) {
@@ -554,16 +635,19 @@ fun WeatherScreenContent(
                 widgetLocation = state.widgetLocation,
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
                 seasonalDecorEnabled = state.seasonalDecorEnabled,
+                alertNotificationsEnabled = state.alertNotificationsEnabled,
                 devAnimationBarEnabled = state.devAnimationBarEnabled,
                 widgetShowClock = state.widgetShowClock,
                 widgetTextScale = state.widgetTextScale,
                 unit = state.unit,
+                windUnit = state.windUnit,
                 savedLocations = state.savedLocations,
                 selectedIndex = state.selectedLocationIndex,
                 onSelectLocationMode = onSelectLocationMode,
                 onSelectWidgetLocation = onSelectWidgetLocation,
                 onSelectRefreshInterval = onSelectRefreshInterval,
                 onToggleSeasonalDecor = onToggleSeasonalDecor,
+                onToggleAlertNotifications = onToggleAlertNotifications,
                 onToggleDevAnimationBar = onToggleDevAnimationBar,
                 onToggleWidgetShowClock = onToggleWidgetShowClock,
                 onSetWidgetTextScale = onSetWidgetTextScale,
@@ -572,6 +656,7 @@ fun WeatherScreenContent(
                     onOpenSearch()
                 },
                 onToggleUnit = onToggleUnit,
+                onSelectWindUnit = onSelectWindUnit,
                 onPickSavedLocation = { idx ->
                     onCloseOptions()
                     onSelectLocation(idx)
@@ -676,21 +761,25 @@ private fun WeatherOptionsDialog(
     widgetLocation: SavedLocation?,
     refreshIntervalMinutes: Int,
     seasonalDecorEnabled: Boolean,
+    alertNotificationsEnabled: Boolean,
     devAnimationBarEnabled: Boolean,
     widgetShowClock: Boolean,
     widgetTextScale: Float,
     unit: TempUnit,
+    windUnit: WindUnit,
     savedLocations: List<SavedLocation>,
     selectedIndex: Int,
     onSelectLocationMode: (LocationMode) -> Unit,
     onSelectWidgetLocation: (SavedLocation?) -> Unit,
     onSelectRefreshInterval: (Int) -> Unit,
     onToggleSeasonalDecor: () -> Unit,
+    onToggleAlertNotifications: () -> Unit,
     onToggleDevAnimationBar: () -> Unit,
     onToggleWidgetShowClock: () -> Unit,
     onSetWidgetTextScale: (Float) -> Unit,
     onOpenManualInput: () -> Unit,
     onToggleUnit: () -> Unit,
+    onSelectWindUnit: (WindUnit) -> Unit,
     onPickSavedLocation: (Int) -> Unit,
     onRemoveSavedLocation: (Int) -> Unit,
     onOpenAbout: () -> Unit,
@@ -819,6 +908,78 @@ private fun WeatherOptionsDialog(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Wind & Distance unit row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable {
+                            onSelectWindUnit(if (windUnit == WindUnit.KMH) WindUnit.MPH else WindUnit.KMH)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Wind & Distance",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0x3339C4F0),
+                        border = BorderStroke(1.dp, Color(0xFF7CE8FF).copy(alpha = 0.6f)),
+                    ) {
+                        Text(
+                            text = if (windUnit == WindUnit.KMH) "km/h & km" else "mph & miles",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Opt-in Severe Weather & Rain Starting Soon Notifications
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable(onClick = onToggleAlertNotifications)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Weather & Rain Alerts",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "Notify for warnings or rain starting soon",
+                            color = Color.White.copy(alpha = 0.62f),
+                            fontSize = 11.sp,
+                        )
+                    }
+                    Switch(
+                        checked = alertNotificationsEnabled,
+                        onCheckedChange = { onToggleAlertNotifications() },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF07182E),
+                            checkedTrackColor = Color(0xFF39C4F0),
+                        ),
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))

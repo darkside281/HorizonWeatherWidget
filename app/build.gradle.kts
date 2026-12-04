@@ -11,13 +11,31 @@ android {
     applicationId = "com.horizon.weather"
     minSdk = 26
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.0.3"
+    versionCode = 5
+    versionName = "1.0.4"
+  }
+
+  signingConfigs {
+    create("release") {
+      val ksFile = rootProject.file("keystore/horizon-release.jks")
+      if (ksFile.exists()) {
+        storeFile = ksFile
+        storePassword = System.getenv("HORIZON_KEYSTORE_PASSWORD") ?: "horizon2026"
+        keyAlias = System.getenv("HORIZON_KEY_ALIAS") ?: "horizon"
+        keyPassword = System.getenv("HORIZON_KEY_PASSWORD") ?: "horizon2026"
+      }
+    }
   }
 
   buildTypes {
     release {
       isMinifyEnabled = false
+      val releaseConfig = signingConfigs.findByName("release")
+      signingConfig = if (releaseConfig?.storeFile?.exists() == true) {
+        releaseConfig
+      } else {
+        signingConfigs.getByName("debug")
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
