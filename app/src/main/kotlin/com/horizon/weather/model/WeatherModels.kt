@@ -259,6 +259,12 @@ data class PollenBreakdown(
 )
 
 @Serializable
+data class MinutelyRainPoint(
+    val label: String,
+    val precipMm: Float,
+)
+
+@Serializable
 data class WeatherSnapshot(
     val locationName: String,
     val region: String,
@@ -277,7 +283,13 @@ data class WeatherSnapshot(
     val windDirectionDeg: Int = 225,
     val windCompass: String = "SW",
     val pressureHpa: Int = 1014,
+    val pressureTrend: String = "Steady",
+    val dewPointC: Int = 8,
+    val cloudCoverPct: Int = 35,
+    val yesterdayTempDiffC: Int? = null,
     val uvIndex: Float,
+    val uvPeakLabel: String = "",
+    val uvSafetyAdvice: String = "",
     val visibilityKm: Int,
     val sunriseLabel: String = "6:12 am",
     val sunsetLabel: String = "6:48 pm",
@@ -290,6 +302,7 @@ data class WeatherSnapshot(
     val pollenLevel: String = "Low",
     val pollen: PollenBreakdown = PollenBreakdown(),
     val alert: WeatherAlert? = null,
+    val minutelyRain: List<MinutelyRainPoint> = emptyList(),
     val hourly: List<HourlyPoint>,
     val daily: List<DailyPoint>,
     val isDemo: Boolean = false,

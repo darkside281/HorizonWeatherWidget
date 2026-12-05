@@ -3,6 +3,7 @@ package com.horizon.weather.data
 import com.horizon.weather.model.AlertSeverity
 import com.horizon.weather.model.DailyPoint
 import com.horizon.weather.model.HourlyPoint
+import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.PollenBreakdown
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.WeatherAlert
@@ -55,10 +56,11 @@ class OpenMeteoRepository {
         val forecastUrl = buildString {
             append("https://api.open-meteo.com/v1/forecast")
             append("?latitude=${location.latitude}&longitude=${location.longitude}")
-            append("&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure")
-            append("&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index")
+            append("&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,cloud_cover,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure")
+            append("&minutely_15=precipitation&forecast_minutely_15=8")
+            append("&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index,surface_pressure")
             append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant")
-            append("&timezone=auto&forecast_days=10")
+            append("&timezone=auto&past_days=1&forecast_days=10")
         }
         val body = httpGet(forecastUrl)
         val dto = json.decodeFromString<ForecastResponse>(body)
@@ -72,8 +74,10 @@ class OpenMeteoRepository {
         }.getOrNull()
 
         val currentTime = runCatching { LocalDateTime.parse(dto.current.time) }.getOrNull()
-        val sunriseTime = dto.daily.sunrise.firstOrNull()?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
-        val sunsetTime = dto.daily.sunset.firstOrNull()?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        val currentDateStr = currentTime?.toLocalDate()?.toString() ?: dto.current.time.take(10)
+        val todayDailyIdx = dto.daily.time.indexOfFirst { it == currentDateStr }.coerceAtLeast(0)
+        val sunriseTime = dto.daily.sunrise.getOrNull(todayDailyIdx)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+        val sunsetTime = dto.daily.sunset.getOrNull(todayDailyIdx)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         val isGoldenHour = currentTime != null && sunsetTime != null &&
             abs(Duration.between(currentTime, sunsetTime).toMinutes()) <= 50
 
@@ -83,8 +87,8 @@ class OpenMeteoRepository {
             isGoldenHour = isGoldenHour,
         )
 
-        val highC = dto.daily.tempMax.firstOrNull()?.roundToInt() ?: dto.current.temp.roundToInt()
-        val lowC = dto.daily.tempMin.firstOrNull()?.roundToInt() ?: dto.current.temp.roundToInt()
+        val highC = dto.daily.tempMax.getOrNull(todayDailyIdx)?.roundToInt() ?: dto.current.temp.roundToInt()
+        val lowC = dto.daily.tempMin.getOrNull(todayDailyIdx)?.roundToInt() ?: dto.current.temp.roundToInt()
 
         val startIndex = dto.hourly.time.indexOfFirst { it >= dto.current.time }.coerceAtLeast(0)
         val rawHours = (startIndex until (startIndex + 48).coerceAtMost(dto.hourly.time.size)).map { i ->
@@ -129,11 +133,11 @@ class OpenMeteoRepository {
         }
 
         val dailyTimeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-        val dailyList = dto.daily.time.indices.map { i ->
+        val dailyList = (todayDailyIdx until dto.daily.time.size).mapIndexed { offset, i ->
             val date = runCatching { LocalDate.parse(dto.daily.time[i]) }.getOrNull()
-            val dayName = when (i) {
+            val dayName = when (offset) {
                 0 -> "Today"
-                else -> date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale.US) ?: "Day ${i + 1}"
+                else -> date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale.US) ?: "Day ${offset + 1}"
             }
             val windDir = dto.daily.windDirectionDominant.getOrElse(i) { 225.0 }.roundToInt()
             val daySunrise = dto.daily.sunrise.getOrNull(i)?.let {
@@ -163,6 +167,67 @@ class OpenMeteoRepository {
         val windDir = dto.current.windDirection.roundToInt()
         val gustsKmh = dto.current.windGusts.roundToInt()
         val pressureHpa = dto.current.surfacePressure.roundToInt()
+        val dewPointC = dto.current.dewPoint.roundToInt()
+        val cloudCoverPct = dto.current.cloudCover.coerceIn(0, 100)
+
+        // 1. Yesterday vs. Today comparison at the exact same clock hour (-24h)
+        val yesterdayTempDiffC = if (startIndex >= 24 && startIndex - 24 < dto.hourly.temp.size) {
+            dto.current.temp.roundToInt() - dto.hourly.temp[startIndex - 24].roundToInt()
+        } else {
+            null
+        }
+
+        // 2. Barometric pressure trend (comparing now vs 3 hours ago)
+        val pressure3hAgo = if (startIndex >= 3) dto.hourly.surfacePressure.getOrNull(startIndex - 3) else null
+        val pressureTrend = if (pressure3hAgo != null) {
+            val delta = dto.current.surfacePressure - pressure3hAgo
+            when {
+                delta >= 1.2 -> "Rising"
+                delta <= -1.2 -> "Falling"
+                else -> "Steady"
+            }
+        } else {
+            "Steady"
+        }
+
+        // 3. Today's UV Peak & SPF safety window
+        val todayHourIndices = dto.hourly.time.indices.filter { dto.hourly.time[it].startsWith(currentDateStr) }
+        val hourFmt = DateTimeFormatter.ofPattern("ha", Locale.US)
+        var peakUvVal = 0.0
+        var peakUvIdx = -1
+        val spfHourIndices = mutableListOf<Int>()
+        for (idx in todayHourIndices) {
+            val u = dto.hourly.uvIndex.getOrElse(idx) { 0.0 }
+            if (u > peakUvVal) {
+                peakUvVal = u
+                peakUvIdx = idx
+            }
+            if (u >= 3.0) spfHourIndices.add(idx)
+        }
+        val uvPeakLabel = if (peakUvIdx >= 0 && peakUvVal >= 0.5) {
+            val peakTimeStr = runCatching {
+                LocalDateTime.parse(dto.hourly.time[peakUvIdx]).format(hourFmt).lowercase()
+            }.getOrDefault("")
+            "Peak ${String.format(Locale.US, "%.0f", peakUvVal)} at $peakTimeStr"
+        } else {
+            ""
+        }
+        val uvSafetyAdvice = if (spfHourIndices.isNotEmpty()) {
+            val firstStr = runCatching {
+                LocalDateTime.parse(dto.hourly.time[spfHourIndices.first()]).format(hourFmt).lowercase()
+            }.getOrDefault("")
+            val lastStr = runCatching {
+                LocalDateTime.parse(dto.hourly.time[spfHourIndices.last()]).format(hourFmt).lowercase()
+            }.getOrDefault("")
+            val spfLevel = if (peakUvVal >= 6.0) "SPF 50+" else "SPF 30+"
+            if (firstStr.isNotEmpty() && lastStr.isNotEmpty() && firstStr != lastStr) {
+                "$spfLevel • $firstStr–$lastStr"
+            } else {
+                "$spfLevel recommended"
+            }
+        } else {
+            "No SPF needed today"
+        }
 
         val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         val sunriseLabel = sunriseTime?.format(timeFmt)?.lowercase() ?: "6:30 am"
@@ -214,6 +279,22 @@ class OpenMeteoRepository {
             maxHourlyMm = mergedHours.take(6).maxOfOrNull { it.precipMm } ?: 0f,
         )
 
+        val minutelyDto = dto.minutely15
+        val minutelyRain = if (minutelyDto != null && minutelyDto.time.isNotEmpty()) {
+            val mStart = minutelyDto.time.indexOfFirst { it >= dto.current.time }.coerceAtLeast(0)
+            val labels = listOf("Now", "+15m", "+30m", "+45m", "+60m", "+75m")
+            labels.indices.mapNotNull { offset ->
+                val idx = mStart + offset
+                if (idx >= minutelyDto.time.size) return@mapNotNull null
+                MinutelyRainPoint(
+                    label = labels[offset],
+                    precipMm = minutelyDto.precipitation.getOrElse(idx) { 0.0 }.toFloat().coerceAtLeast(0f),
+                )
+            }
+        } else {
+            emptyList()
+        }
+
         WeatherSnapshot(
             locationName = location.name,
             region = location.region,
@@ -232,7 +313,13 @@ class OpenMeteoRepository {
             windDirectionDeg = windDir,
             windCompass = degreesToCompass(windDir),
             pressureHpa = pressureHpa,
+            pressureTrend = pressureTrend,
+            dewPointC = dewPointC,
+            cloudCoverPct = cloudCoverPct,
+            yesterdayTempDiffC = yesterdayTempDiffC,
             uvIndex = uvIndex,
+            uvPeakLabel = uvPeakLabel,
+            uvSafetyAdvice = uvSafetyAdvice,
             visibilityKm = visibilityKm,
             sunriseLabel = sunriseLabel,
             sunsetLabel = sunsetLabel,
@@ -245,6 +332,7 @@ class OpenMeteoRepository {
             pollenLevel = pollenLevel,
             pollen = pollen,
             alert = alert,
+            minutelyRain = minutelyRain,
             hourly = mergedHours.take(18),
             daily = dailyList,
             isDemo = false,
@@ -365,8 +453,15 @@ private data class GeocodingResult(
 @Serializable
 private data class ForecastResponse(
     val current: CurrentDto,
+    @SerialName("minutely_15") val minutely15: Minutely15Dto? = null,
     val hourly: HourlyDto,
     val daily: DailyDto,
+)
+
+@Serializable
+private data class Minutely15Dto(
+    val time: List<String> = emptyList(),
+    val precipitation: List<Double> = emptyList(),
 )
 
 @Serializable
@@ -375,6 +470,8 @@ private data class CurrentDto(
     @SerialName("temperature_2m") val temp: Double,
     @SerialName("relative_humidity_2m") val humidity: Int,
     @SerialName("apparent_temperature") val apparentTemp: Double,
+    @SerialName("dew_point_2m") val dewPoint: Double = 8.0,
+    @SerialName("cloud_cover") val cloudCover: Int = 35,
     @SerialName("is_day") val isDay: Int,
     @SerialName("weather_code") val weatherCode: Int,
     @SerialName("wind_speed_10m") val windSpeed: Double,
@@ -393,6 +490,7 @@ private data class HourlyDto(
     @SerialName("is_day") val isDay: List<Int> = emptyList(),
     val visibility: List<Double> = emptyList(),
     @SerialName("uv_index") val uvIndex: List<Double> = emptyList(),
+    @SerialName("surface_pressure") val surfacePressure: List<Double> = emptyList(),
 )
 
 @Serializable

@@ -1,5 +1,6 @@
 package com.horizon.weather.ui.weather
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,7 +9,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import java.time.LocalTime
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -36,14 +42,65 @@ fun IllustratedLandscapeCanvas(
     condition: WeatherCondition,
     palette: WeatherPalette,
     isDay: Boolean = true,
+    daylightProgress: Float = 0.68f,
     moonPhaseName: String = "Waxing Crescent",
     moonIllumination: Int = 35,
     windKmh: Int = 10,
     windDirectionDeg: Int = 225,
     scrollProgressProvider: () -> Float = { 0f },
     seasonalEvent: SeasonalEvent = SeasonalEvent.NONE,
+    sceneTapNormalized: Offset? = null,
+    sceneTapId: Int = 0,
     modifier: Modifier = Modifier,
 ) {
+    var cabinLightOverride by remember { mutableStateOf<Boolean?>(null) }
+    var lastTapKind by remember { mutableStateOf(0) } // 1 = sky, 2 = river, 3 = cabin
+    var lastTapPoint by remember { mutableStateOf(Offset(0.5f, 0.3f)) }
+    val tapEffectProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(sceneTapId) {
+        val tap = sceneTapNormalized ?: return@LaunchedEffect
+        if (sceneTapId <= 0) return@LaunchedEffect
+        lastTapPoint = tap
+        val nearCabin = tap.x in 0.62f..0.92f && tap.y in 0.60f..0.84f
+        val inRiver = isPointInRiver(tap.x, tap.y)
+        val inSky = isPointInSky(tap.x, tap.y)
+        when {
+            nearCabin -> {
+                val defaultLit = !isDay ||
+                    condition == WeatherCondition.CLEAR_NIGHT ||
+                    condition == WeatherCondition.GOLDEN_HOUR ||
+                    condition == WeatherCondition.THUNDERSTORM ||
+                    condition == WeatherCondition.RAINY ||
+                    condition == WeatherCondition.SNOWY ||
+                    condition == WeatherCondition.FOGGY
+                cabinLightOverride = !(cabinLightOverride ?: defaultLit)
+                lastTapKind = 3
+            }
+            inRiver -> {
+                lastTapKind = 2
+            }
+            inSky -> {
+                lastTapKind = 1
+            }
+            else -> {
+                lastTapKind = 0
+                return@LaunchedEffect
+            }
+        }
+        tapEffectProgress.snapTo(0f)
+        tapEffectProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1050, easing = LinearEasing),
+        )
+    }
+
+    val nightArcProgress = remember {
+        val now = LocalTime.now()
+        val hFloat = now.hour + now.minute / 60f
+        val raw = if (hFloat >= 18f) (hFloat - 18f) / 12f else (hFloat + 6f) / 12f
+        raw.coerceIn(0.10f, 0.90f)
+    }
     val infinite = rememberInfiniteTransition(label = "weatherScene")
     val driftState = infinite.animateFloat(
         initialValue = 0f,
@@ -127,9 +184,18 @@ fun IllustratedLandscapeCanvas(
             }
             drawStarfield(w, h * 0.56f, twinkle, starAlphaMult)
             if (condition != WeatherCondition.THUNDERSTORM) {
-                val moonX = if (condition == WeatherCondition.FOGGY) w * 0.56f else w * 0.78f
+                val moonX = if (condition == WeatherCondition.FOGGY) {
+                    w * 0.56f
+                } else {
+                    w * (0.16f + nightArcProgress * 0.68f)
+                }
+                val moonY = if (condition == WeatherCondition.FOGGY) {
+                    h * 0.22f
+                } else {
+                    h * (0.37f - sin(nightArcProgress * PI).toFloat() * 0.20f)
+                }
                 drawLiveMoonPhase(
-                    center = Offset(moonX, h * 0.21f),
+                    center = Offset(moonX, moonY),
                     radius = w * 0.062f,
                     skyColor = palette.skyTop,
                     phaseName = moonPhaseName,
@@ -141,13 +207,18 @@ fun IllustratedLandscapeCanvas(
         var activeLightningIntensity = 0f
         when (condition) {
             WeatherCondition.SUNNY -> {
-                val sunCenter = Offset(w * 0.80f, h * 0.22f)
+                val sunProg = daylightProgress.coerceIn(0.06f, 0.94f)
+                val sunCenter = Offset(
+                    x = w * (0.14f + sunProg * 0.72f),
+                    y = h * (0.40f - sin(sunProg * PI).toFloat() * 0.23f),
+                )
                 drawSunbeams(sunCenter, w, h)
                 drawSunWithHalo(sunCenter, w * 0.080f, palette.celestialGlow)
                 drawGlidingBirds(w, h, drift)
             }
             WeatherCondition.GOLDEN_HOUR -> {
-                drawSunWithHalo(Offset(w * 0.50f, h * 0.56f), w * 0.105f, palette.celestialGlow)
+                val sunsetX = w * (0.44f + daylightProgress.coerceIn(0f, 1f) * 0.12f)
+                drawSunWithHalo(Offset(sunsetX, h * 0.55f), w * 0.105f, palette.celestialGlow)
             }
             WeatherCondition.THUNDERSTORM -> {
                 activeLightningIntensity = drawRandomLightning(w, h, stormClock, palette.celestialGlow)
@@ -155,22 +226,37 @@ fun IllustratedLandscapeCanvas(
             else -> Unit
         }
 
-        // 2b. Seasonal sky-level effects (Fireworks, sky lanterns, rainbow, bats, Eid crescent shimmer)
+        // 2b. Seasonal sky-level effects (Night-only fireworks, sky lanterns, rainbow, bats, Eid crescent shimmer)
         when (seasonalEvent) {
-            SeasonalEvent.BONFIRE_NIGHT -> drawFireworks(w, h, stormClock, champagneGoldOnly = false)
-            SeasonalEvent.DIWALI -> drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+            SeasonalEvent.BONFIRE_NIGHT -> if (effectiveNight) drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+            SeasonalEvent.DIWALI -> if (effectiveNight) drawFireworks(w, h, stormClock, champagneGoldOnly = false)
             SeasonalEvent.NEW_YEARS -> {
-                drawFireworks(w, h, stormClock, champagneGoldOnly = true)
+                if (effectiveNight) drawFireworks(w, h, stormClock, champagneGoldOnly = true)
                 drawSkyLanterns(w, h, smokePhase)
             }
             SeasonalEvent.LUNAR_NEW_YEAR -> {
-                drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+                if (effectiveNight) drawFireworks(w, h, stormClock, champagneGoldOnly = false)
                 drawSkyLanterns(w, h, smokePhase)
             }
             SeasonalEvent.EID -> drawEidSkyShimmer(w, h, twinkle, isNight = effectiveNight)
             SeasonalEvent.ST_PATRICKS -> drawValleyRainbow(w, h)
             SeasonalEvent.HALLOWEEN -> drawHalloweenBats(w, h, drift, isNight = effectiveNight)
             else -> Unit
+        }
+
+        // 2c. Interactive sky tap effect (drawn BEHIND mountains so it never overlaps peaks)
+        val tapP = tapEffectProgress.value
+        if (tapP < 0.99f && lastTapKind == 1) {
+            val tapPos = Offset(w * lastTapPoint.x, h * lastTapPoint.y)
+            val isFireworkHoliday = seasonalEvent == SeasonalEvent.BONFIRE_NIGHT ||
+                seasonalEvent == SeasonalEvent.NEW_YEARS ||
+                seasonalEvent == SeasonalEvent.DIWALI ||
+                seasonalEvent == SeasonalEvent.LUNAR_NEW_YEAR
+            when {
+                effectiveNight && isFireworkHoliday -> drawInteractiveFireworkBurst(tapPos, w * 0.14f, tapP)
+                effectiveNight -> drawInteractiveShootingStar(tapPos, w, h, tapP)
+                else -> drawInteractiveBirdFlock(tapPos, w, h, tapP)
+            }
         }
 
         // 3. Soft drifting painterly clouds (seamlessly looping, subtle scroll parallax)
@@ -261,7 +347,7 @@ fun IllustratedLandscapeCanvas(
                 )
             }
 
-            // 7. Unified Winding S-Curve Valley River (rain ripples or storm flash)
+            // 7. Unified Winding S-Curve Valley River (rain ripples, storm flash & clipped interactive water ripple)
             drawValleyRiver(
                 w = w,
                 h = h,
@@ -269,6 +355,8 @@ fun IllustratedLandscapeCanvas(
                 effectiveNight = effectiveNight,
                 particlePhase = particlePhase,
                 lightningIntensity = activeLightningIntensity,
+                interactiveRippleCenter = if (tapP < 0.99f && lastTapKind == 2) Offset(w * lastTapPoint.x, h * lastTapPoint.y) else null,
+                interactiveRippleProgress = tapP,
             )
 
             // 8. Animated Rising Chimney Smoke (night themes only, reacts to live wind speed & direction)
@@ -291,17 +379,19 @@ fun IllustratedLandscapeCanvas(
             }
 
             // 9. Unified Detailed Wooden Ridge Cabin (multi-pane glowing windows + porch lantern + snow roof)
+            val defaultLitWindows = effectiveNight ||
+                condition == WeatherCondition.GOLDEN_HOUR ||
+                condition == WeatherCondition.THUNDERSTORM ||
+                condition == WeatherCondition.RAINY ||
+                condition == WeatherCondition.SNOWY ||
+                condition == WeatherCondition.FOGGY
+            val isCabinLit = cabinLightOverride ?: defaultLitWindows
             drawDetailedCabin(
                 baseX = cabinX,
                 baseY = cabinY,
                 scale = cabinScale,
                 isDay = !effectiveNight,
-                litWindows = effectiveNight ||
-                    condition == WeatherCondition.GOLDEN_HOUR ||
-                    condition == WeatherCondition.THUNDERSTORM ||
-                    condition == WeatherCondition.RAINY ||
-                    condition == WeatherCondition.SNOWY ||
-                    condition == WeatherCondition.FOGGY,
+                litWindows = isCabinLit,
                 snowy = isSnowy,
                 windowGlow = palette.windowGlow,
             )
@@ -378,6 +468,20 @@ fun IllustratedLandscapeCanvas(
             SeasonalEvent.VESAK -> drawVesakRiverLotuses(w, h, smokePhase, twinkle, isNight = effectiveNight)
             SeasonalEvent.DIWALI, SeasonalEvent.EID -> drawGoldenLightMotes(w, h, smokePhase, twinkle, isNight = effectiveNight)
             else -> Unit
+        }
+
+        // 14. Interactive cabin light toggle halo
+        if (tapP < 0.99f && lastTapKind == 3) {
+            val haloA = (1f - tapP) * 0.45f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFD54F).copy(alpha = haloA), Color.Transparent),
+                    center = Offset(w * 0.77f, h * 0.72f),
+                    radius = w * (0.06f + 0.09f * tapP),
+                ),
+                radius = w * (0.06f + 0.09f * tapP),
+                center = Offset(w * 0.77f, h * 0.72f),
+            )
         }
     }
 }
@@ -461,6 +565,8 @@ private fun DrawScope.drawValleyRiver(
     effectiveNight: Boolean,
     particlePhase: Float,
     lightningIntensity: Float,
+    interactiveRippleCenter: Offset? = null,
+    interactiveRippleProgress: Float = 1f,
 ) {
     val riverPath = Path().apply {
         moveTo(w * 0.51f, h * 0.685f)
@@ -517,6 +623,13 @@ private fun DrawScope.drawValleyRiver(
             path = riverPath,
             color = Color(0xFF8FE3FF).copy(alpha = (lightningIntensity * 0.42f).coerceIn(0f, 0.5f)),
         )
+    }
+
+    // Clip interactive water ripple strictly to the river polygon so it never spills onto grass
+    if (interactiveRippleCenter != null && interactiveRippleProgress < 0.99f) {
+        clipPath(riverPath) {
+            drawInteractiveWaterRipple(interactiveRippleCenter, interactiveRippleProgress)
+        }
     }
 }
 
@@ -2656,6 +2769,152 @@ private fun DrawScope.drawGoldenLightMotes(
             color = Color(0xFFFFF8E1).copy(alpha = 0.90f * fade * pulse * alphaMult),
             radius = 2.2f,
             center = Offset(x, y),
+        )
+    }
+}
+
+private fun DrawScope.drawInteractiveFireworkBurst(
+    center: Offset,
+    maxRadius: Float,
+    progress: Float,
+) {
+    val radius = maxRadius * (1f - (1f - progress) * (1f - progress))
+    val alpha = ((1f - progress) * 1.15f).coerceIn(0f, 0.95f)
+    val palette = listOf(Color(0xFFFFD740), Color(0xFFFF5252), Color(0xFF40C4FF), Color(0xFFE040FB))
+    val gravity = progress * progress * 22f
+
+    if (progress < 0.35f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFF59D).copy(alpha = (0.35f - progress) * 1.5f), Color.Transparent),
+                center = center,
+                radius = radius * 1.4f + 12f,
+            ),
+            radius = radius * 1.4f + 12f,
+            center = center,
+        )
+    }
+    val rays = 16
+    for (i in 0 until rays) {
+        val angle = i * 2.0 * PI / rays
+        val innerR = radius * 0.42f
+        val sx = center.x + (cos(angle) * innerR).toFloat()
+        val sy = center.y + (sin(angle) * innerR).toFloat() + gravity * 0.45f
+        val ex = center.x + (cos(angle) * radius).toFloat()
+        val ey = center.y + (sin(angle) * radius).toFloat() + gravity
+        val c = palette[i % palette.size]
+        drawLine(
+            color = c.copy(alpha = alpha * 0.88f),
+            start = Offset(sx, sy),
+            end = Offset(ex, ey),
+            strokeWidth = 2.2f,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(color = Color.White.copy(alpha = alpha), radius = 2.0f, center = Offset(ex, ey))
+    }
+}
+
+private fun isPointInSky(xFrac: Float, yFrac: Float): Boolean {
+    // Approximate twin-mountain ridgeline so taps on peaks never trigger sky effects
+    val ridgeY = when {
+        xFrac <= 0.19f -> 0.61f - (xFrac / 0.19f) * 0.12f
+        xFrac <= 0.43f -> 0.49f + ((xFrac - 0.19f) / 0.24f) * 0.155f
+        xFrac <= 0.57f -> 0.645f
+        xFrac <= 0.80f -> 0.645f - ((xFrac - 0.57f) / 0.23f) * 0.165f
+        else -> 0.48f + ((xFrac - 0.80f) / 0.20f) * 0.10f
+    }
+    return yFrac < (ridgeY - 0.03f)
+}
+
+private fun isPointInRiver(xFrac: Float, yFrac: Float): Boolean = when {
+    yFrac in 0.67f..0.725f -> xFrac in 0.24f..0.55f
+    yFrac in 0.725f..0.775f -> xFrac in 0.12f..0.44f
+    yFrac in 0.775f..0.835f -> xFrac in 0.14f..0.50f
+    yFrac in 0.835f..0.91f -> xFrac in 0.02f..0.42f
+    else -> false
+}
+
+private fun DrawScope.drawInteractiveShootingStar(
+    start: Offset,
+    w: Float,
+    h: Float,
+    progress: Float,
+) {
+    val dx = w * 0.26f
+    val dy = h * 0.055f
+    val head = Offset(start.x + dx * progress, start.y + dy * progress)
+    val tailP = (progress - 0.24f).coerceAtLeast(0f)
+    val tail = Offset(start.x + dx * tailP, start.y + dy * tailP)
+    val alpha = (progress * 5f).coerceIn(0f, 1f) * ((1f - progress) * 1.6f).coerceIn(0f, 1f)
+
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color(0xFFB3E5FC).copy(alpha = 0.7f * alpha), Color.White.copy(alpha = alpha)),
+            start = tail,
+            end = head,
+        ),
+        start = tail,
+        end = head,
+        strokeWidth = 2.6f,
+        cap = StrokeCap.Round,
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.9f * alpha), Color.Transparent),
+            center = head,
+            radius = 12f,
+        ),
+        radius = 12f,
+        center = head,
+    )
+    drawCircle(Color.White.copy(alpha = alpha), radius = 2.4f, center = head)
+}
+
+private fun DrawScope.drawInteractiveBirdFlock(
+    origin: Offset,
+    w: Float,
+    h: Float,
+    progress: Float,
+) {
+    // 3 small alpine birds taking flight smoothly across the sky
+    val birds = listOf(
+        Triple(0f, 0f, 8.5f),
+        Triple(-18f, 11f, 7.0f),
+        Triple(-11f, -12f, 6.2f),
+    )
+    val dir = if (origin.x > w * 0.55f) -1f else 1f
+    val alpha = (progress * 5f).coerceIn(0f, 1f) * ((1f - progress) * 2.2f).coerceIn(0f, 1f)
+    val birdColor = Color(0xFF1D3557).copy(alpha = 0.78f * alpha)
+
+    birds.forEachIndexed { idx, (ox, oy, wing) ->
+        val speed = 1f + idx * 0.12f
+        val x = origin.x + ox + dir * w * 0.24f * progress * speed
+        val y = origin.y + oy - h * 0.045f * progress + sin(progress * 6.0 * PI + idx * 1.4).toFloat() * 4.5f
+        val flap = sin(progress * 10.0 * PI + idx * 1.6).toFloat() * wing * 0.45f
+        val path = Path().apply {
+            moveTo(x - wing, y + flap)
+            quadraticTo(x - wing * 0.45f, y - wing * 0.42f, x, y + 1f)
+            quadraticTo(x + wing * 0.45f, y - wing * 0.42f, x + wing, y + flap)
+        }
+        drawPath(path, color = birdColor, style = Stroke(width = 1.9f, cap = StrokeCap.Round))
+    }
+}
+
+private fun DrawScope.drawInteractiveWaterRipple(
+    center: Offset,
+    progress: Float,
+) {
+    for (ring in 0..1) {
+        val rp = (progress - ring * 0.18f).coerceIn(0f, 1f)
+        if (rp <= 0f || rp >= 1f) continue
+        val alpha = ((1f - rp) * 0.72f).coerceIn(0f, 0.72f)
+        val rx = 10f + rp * 48f
+        val ry = 3.5f + rp * 14f
+        drawOval(
+            color = Color(0xFFE1F5FE).copy(alpha = alpha),
+            topLeft = Offset(center.x - rx, center.y - ry),
+            size = Size(rx * 2f, ry * 2f),
+            style = Stroke(width = 1.8f * (1f - rp * 0.5f)),
         )
     }
 }

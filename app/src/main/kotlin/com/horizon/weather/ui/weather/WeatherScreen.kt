@@ -13,18 +13,21 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +62,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,12 +70,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -89,6 +95,7 @@ import com.horizon.weather.data.GitHubUpdateChecker
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.UpdateCheckResult
 import com.horizon.weather.model.HolidayCategory
+import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.SeasonalEvent
 import kotlinx.coroutines.launch
@@ -248,6 +255,11 @@ fun WeatherScreenContent(
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
     var is48HourOpen by remember { mutableStateOf(false) }
+    var sceneTapNormalized by remember { mutableStateOf<Offset?>(null) }
+    var sceneTapId by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val canvasHeightPx = with(density) { 490.dp.toPx() }
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
     val scrollState = rememberScrollState()
     // Read ONLY in draw/graphicsLayer phases so scrolling triggers ZERO recompositions!
@@ -279,12 +291,15 @@ fun WeatherScreenContent(
             condition = visualCondition,
             palette = palette,
             isDay = visualIsDay,
+            daylightProgress = snapshot.daylightProgress,
             moonPhaseName = snapshot.moonPhaseName,
             moonIllumination = snapshot.moonIllumination,
             windKmh = state.windOverrideKmh ?: snapshot.windKmh,
             windDirectionDeg = snapshot.windDirectionDeg,
             scrollProgressProvider = scrollProgressProvider,
             seasonalEvent = activeSeasonalEvent,
+            sceneTapNormalized = sceneTapNormalized,
+            sceneTapId = sceneTapId,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(490.dp),
@@ -311,6 +326,17 @@ fun WeatherScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
+                    .pointerInput(canvasHeightPx, statusBarTopPx) {
+                        detectTapGestures { offset ->
+                            val screenY = (offset.y - scrollState.value) + statusBarTopPx
+                            val yFrac = (screenY / canvasHeightPx)
+                            val xFrac = (offset.x / size.width.coerceAtLeast(1))
+                            if (yFrac in 0.06f..0.96f) {
+                                sceneTapNormalized = Offset(xFrac.coerceIn(0f, 1f), yFrac.coerceIn(0f, 1f))
+                                sceneTapId += 1
+                            }
+                        }
+                    }
                     .padding(bottom = 28.dp),
             ) {
             // Top bar: Logo on left + Search, Options, GPS, Unit, Refresh on right
@@ -512,6 +538,33 @@ fun WeatherScreenContent(
                     color = Color.White.copy(alpha = 0.78f),
                     fontSize = 13.sp,
                 )
+                val diffC = snapshot.yesterdayTempDiffC
+                if (diffC != null) {
+                    val diffDisplay = if (state.unit == TempUnit.FAHRENHEIT) {
+                        kotlin.math.abs((diffC * 9.0 / 5.0).toInt())
+                    } else {
+                        kotlin.math.abs(diffC)
+                    }
+                    val compareText = when {
+                        diffC > 0 -> "↑ ${diffDisplay}° warmer than yesterday"
+                        diffC < 0 -> "↓ ${diffDisplay}° cooler than yesterday"
+                        else -> "Same temperature as yesterday"
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                    ) {
+                        Text(
+                            text = compareText,
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
                 if (state.savedLocations.size > 1) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -578,6 +631,31 @@ fun WeatherScreenContent(
                 )
             }
 
+            // Next-Hour 15-Minute Rain Timeline (shown when rain is active/approaching or previewing Rainy/Storm)
+            val effectiveMinutelyRain = remember(snapshot.minutelyRain, state.animationOverride) {
+                val liveHasRain = snapshot.minutelyRain.any { it.precipMm >= 0.05f }
+                when {
+                    liveHasRain -> snapshot.minutelyRain
+                    state.animationOverride == WeatherCondition.RAINY -> listOf(
+                        MinutelyRainPoint("Now", 0.0f),
+                        MinutelyRainPoint("+15m", 0.4f),
+                        MinutelyRainPoint("+30m", 1.1f),
+                        MinutelyRainPoint("+45m", 0.8f),
+                        MinutelyRainPoint("+60m", 0.3f),
+                        MinutelyRainPoint("+75m", 0.0f),
+                    )
+                    state.animationOverride == WeatherCondition.THUNDERSTORM -> listOf(
+                        MinutelyRainPoint("Now", 1.8f),
+                        MinutelyRainPoint("+15m", 3.4f),
+                        MinutelyRainPoint("+30m", 2.6f),
+                        MinutelyRainPoint("+45m", 1.2f),
+                        MinutelyRainPoint("+60m", 0.5f),
+                        MinutelyRainPoint("+75m", 0.1f),
+                    )
+                    else -> emptyList()
+                }
+            }
+
             // Forecast cards: 2-column responsive grid on tablets (>= 600dp), clean stack on phones
             val topGap = when {
                 snapshot.alert != null -> 14.dp
@@ -585,6 +663,15 @@ fun WeatherScreenContent(
                 else -> 94.dp
             }
             Spacer(modifier = Modifier.height(topGap))
+
+            if (effectiveMinutelyRain.isNotEmpty()) {
+                NextHourRainCard(
+                    points = effectiveMinutelyRain,
+                    palette = palette,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             if (isTablet) {
                 // Row 1: Hourly (left) + 10-Day (right)
@@ -604,6 +691,11 @@ fun WeatherScreenContent(
                             palette = palette,
                             unit = state.unit,
                             onOpen48Hour = { is48HourOpen = true },
+                        )
+                        OutdoorActivityCard(
+                            snapshot = snapshot,
+                            windUnit = state.windUnit,
+                            palette = palette,
                         )
                         PrecipitationCard(
                             snapshot = snapshot,
@@ -648,6 +740,15 @@ fun WeatherScreenContent(
                     palette = palette,
                     unit = state.unit,
                     onOpen48Hour = { is48HourOpen = true },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                // 1b. Outdoor Activity & Comfort Card
+                Spacer(modifier = Modifier.height(14.dp))
+                OutdoorActivityCard(
+                    snapshot = snapshot,
+                    windUnit = state.windUnit,
+                    palette = palette,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
 

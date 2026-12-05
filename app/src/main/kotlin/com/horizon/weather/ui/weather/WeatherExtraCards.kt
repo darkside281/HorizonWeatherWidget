@@ -25,9 +25,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -66,8 +70,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.horizon.weather.model.AlertSeverity
+import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherAlert
+import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
 import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
@@ -795,15 +801,20 @@ fun ExpandedMetricsGrid(
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
+            val pressureArrow = when (snapshot.pressureTrend) {
+                "Rising" -> "↑ Rising • Clearing"
+                "Falling" -> "↓ Falling • Unsettled"
+                else -> when {
+                    snapshot.pressureHpa >= 1020 -> "→ Steady • Settled"
+                    snapshot.pressureHpa <= 1002 -> "→ Steady • Low"
+                    else -> "→ Steady • Normal"
+                }
+            }
             ExtraMetricTile(
                 icon = Icons.Rounded.Compress,
                 label = "Pressure",
                 value = "${snapshot.pressureHpa} hPa",
-                detail = when {
-                    snapshot.pressureHpa >= 1020 -> "High & settled"
-                    snapshot.pressureHpa <= 1002 -> "Low • Unsettled"
-                    else -> "Normal steady"
-                },
+                detail = pressureArrow,
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
@@ -812,23 +823,33 @@ fun ExpandedMetricsGrid(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val dewComfort = when {
+                snapshot.dewPointC <= 9 -> "Crisp"
+                snapshot.dewPointC <= 15 -> "Comfy"
+                snapshot.dewPointC <= 19 -> "Humid"
+                else -> "Muggy"
+            }
             ExtraMetricTile(
                 icon = Icons.Rounded.WaterDrop,
-                label = "Humidity",
+                label = "Humidity & Dew",
                 value = "${snapshot.humidity}%",
-                detail = if (snapshot.humidity > 72) "Humid air" else "Comfortable",
+                detail = "Dew ${snapshot.dewPointC.formatTemp(unit)}° • $dewComfort",
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
+            val uvDetail = when {
+                snapshot.uvSafetyAdvice.isNotBlank() && snapshot.uvPeakLabel.isNotBlank() ->
+                    "${snapshot.uvSafetyAdvice} (${snapshot.uvPeakLabel})"
+                snapshot.uvSafetyAdvice.isNotBlank() -> snapshot.uvSafetyAdvice
+                snapshot.uvIndex >= 6f -> "High • SPF 50+"
+                snapshot.uvIndex >= 3f -> "Moderate • SPF 30+"
+                else -> "Low • No SPF needed"
+            }
             ExtraMetricTile(
                 icon = Icons.Rounded.WbSunny,
-                label = "UV Index",
+                label = "UV & Sun Safety",
                 value = String.format(Locale.US, "%.1f", snapshot.uvIndex),
-                detail = when {
-                    snapshot.uvIndex >= 6f -> "High • Use SPF"
-                    snapshot.uvIndex >= 3f -> "Moderate"
-                    else -> "Low"
-                },
+                detail = uvDetail,
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
@@ -839,9 +860,9 @@ fun ExpandedMetricsGrid(
         ) {
             ExtraMetricTile(
                 icon = Icons.Rounded.Visibility,
-                label = "Visibility",
+                label = "Visibility & Sky",
                 value = "${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel}",
-                detail = if (snapshot.visibilityKm >= 15) "Crystal clear" else "Reduced haze",
+                detail = "${snapshot.cloudCoverPct}% cloud cover",
                 palette = palette,
                 modifier = Modifier.weight(1f),
             )
@@ -897,5 +918,289 @@ private fun ExtraMetricTile(
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Composable
+fun NextHourRainCard(
+    points: List<MinutelyRainPoint>,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    if (points.isEmpty()) return
+    val maxMm = (points.maxOfOrNull { it.precipMm } ?: 0f).coerceAtLeast(0.5f)
+    val firstRainIdx = points.indexOfFirst { it.precipMm >= 0.05f }
+    val headline = when {
+        firstRainIdx == 0 -> {
+            val clearIdx = points.indexOfFirst { it.precipMm < 0.05f }
+            if (clearIdx > 0) "Rain easing in ~${clearIdx * 15} min" else "Steady rain for the next hour"
+        }
+        firstRainIdx > 0 -> "Rain starting in ~${firstRainIdx * 15} min"
+        else -> "Dry for the next hour"
+    }
+    val peakMm = points.maxOfOrNull { it.precipMm } ?: 0f
+    val intensityLabel = when {
+        peakMm >= 2.5f -> "Heavy"
+        peakMm >= 0.8f -> "Moderate"
+        else -> "Light"
+    }
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.WaterDrop,
+                        contentDescription = null,
+                        tint = Color(0xFF4FC3F7),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = headline,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF4FC3F7).copy(alpha = 0.22f),
+                ) {
+                    Text(
+                        text = "$intensityLabel • 15m",
+                        color = Color(0xFFB3E5FC),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                points.forEach { pt ->
+                    val frac = (pt.precipMm / maxMm).coerceIn(0f, 1f)
+                    val barColor = when {
+                        pt.precipMm >= 2.5f -> Color(0xFF29B6F6)
+                        pt.precipMm >= 0.6f -> Color(0xFF4FC3F7)
+                        pt.precipMm >= 0.05f -> Color(0xFF81D4FA)
+                        else -> Color.White.copy(alpha = 0.16f)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = if (pt.precipMm >= 0.05f) String.format(Locale.getDefault(), "%.1f", pt.precipMm) else "—",
+                            color = Color.White.copy(alpha = if (pt.precipMm >= 0.05f) 0.90f else 0.45f),
+                            fontSize = 10.sp,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height((46f * frac.coerceAtLeast(if (pt.precipMm >= 0.05f) 0.18f else 0.08f)).dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(barColor),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(
+                            text = pt.label,
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 10.sp,
+                            fontWeight = if (pt.label == "Now") FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ActivityRating(
+    val title: String,
+    val badge: String,
+    val badgeColor: Color,
+    val detail: String,
+    val icon: ImageVector,
+)
+
+@Composable
+fun OutdoorActivityCard(
+    snapshot: WeatherSnapshot,
+    windUnit: WindUnit,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    val isWet = snapshot.condition == WeatherCondition.RAINY ||
+        snapshot.condition == WeatherCondition.THUNDERSTORM ||
+        snapshot.condition == WeatherCondition.SNOWY
+    val isClearSky = snapshot.condition == WeatherCondition.SUNNY ||
+        snapshot.condition == WeatherCondition.CLEAR_NIGHT ||
+        snapshot.condition == WeatherCondition.GOLDEN_HOUR
+
+    val stargazing = when {
+        isWet || snapshot.condition == WeatherCondition.FOGGY -> ActivityRating(
+            "Stargazing", "Poor", Color(0xFFFF6E6E),
+            "Obscured sky conditions", Icons.Rounded.AutoAwesome,
+        )
+        isClearSky && snapshot.moonIllumination <= 45 -> ActivityRating(
+            "Stargazing", "Great", Color(0xFF69F0AE),
+            "Clear sky • ${snapshot.moonIllumination}% moon", Icons.Rounded.AutoAwesome,
+        )
+        isClearSky -> ActivityRating(
+            "Stargazing", "Good", Color(0xFF4FC3F7),
+            "Clear • bright ${snapshot.moonIllumination}% moon", Icons.Rounded.AutoAwesome,
+        )
+        else -> ActivityRating(
+            "Stargazing", "Fair", Color(0xFFFFD54F),
+            "Patchy cloud cover", Icons.Rounded.AutoAwesome,
+        )
+    }
+
+    val running = when {
+        snapshot.condition == WeatherCondition.THUNDERSTORM || snapshot.windGustsKmh >= 55 -> ActivityRating(
+            "Running", "Poor", Color(0xFFFF6E6E),
+            "Severe gusts or storm", Icons.AutoMirrored.Rounded.DirectionsRun,
+        )
+        isWet || snapshot.tempC <= 1 || snapshot.tempC >= 30 || snapshot.windKmh >= 35 -> ActivityRating(
+            "Running", "Fair", Color(0xFFFFD54F),
+            if (isWet) "Wet & slick underfoot" else "Dress for ${snapshot.tempC}°C", Icons.AutoMirrored.Rounded.DirectionsRun,
+        )
+        else -> ActivityRating(
+            "Running", "Great", Color(0xFF69F0AE),
+            "Comfortable air & breeze", Icons.AutoMirrored.Rounded.DirectionsRun,
+        )
+    }
+
+    val laundry = when {
+        isWet || snapshot.humidity >= 85 -> ActivityRating(
+            "Laundry", "Poor", Color(0xFFFF6E6E),
+            if (isWet) "Active precipitation" else "High ${snapshot.humidity}% humidity", Icons.Rounded.Checkroom,
+        )
+        snapshot.condition == WeatherCondition.SUNNY && snapshot.humidity <= 65 -> ActivityRating(
+            "Laundry", "Great", Color(0xFF69F0AE),
+            "Fast sun & breeze drying", Icons.Rounded.Checkroom,
+        )
+        else -> ActivityRating(
+            "Laundry", "Fair", Color(0xFFFFD54F),
+            "${snapshot.humidity}% humidity • ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}", Icons.Rounded.Checkroom,
+        )
+    }
+
+    val driving = when {
+        snapshot.condition == WeatherCondition.FOGGY || snapshot.visibilityKm <= 4 || snapshot.condition == WeatherCondition.THUNDERSTORM -> ActivityRating(
+            "Driving", "Poor", Color(0xFFFF6E6E),
+            "Low ${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel} visibility", Icons.Rounded.DirectionsCar,
+        )
+        isWet || snapshot.windGustsKmh >= 48 -> ActivityRating(
+            "Driving", "Fair", Color(0xFFFFD54F),
+            if (isWet) "Wet roads — allow braking" else "Strong crosswind gusts", Icons.Rounded.DirectionsCar,
+        )
+        else -> ActivityRating(
+            "Driving", "Great", Color(0xFF69F0AE),
+            "Clear ${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel} visibility", Icons.Rounded.DirectionsCar,
+        )
+    }
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Outdoor & Comfort",
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ActivityMiniTile(stargazing, Modifier.weight(1f))
+                ActivityMiniTile(running, Modifier.weight(1f))
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ActivityMiniTile(laundry, Modifier.weight(1f))
+                ActivityMiniTile(driving, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityMiniTile(
+    rating: ActivityRating,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = rating.icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = rating.title,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(rating.badgeColor.copy(alpha = 0.22f))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = rating.badge,
+                    color = rating.badgeColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = rating.detail,
+            color = Color.White.copy(alpha = 0.72f),
+            fontSize = 11.sp,
+            maxLines = 1,
+        )
     }
 }
