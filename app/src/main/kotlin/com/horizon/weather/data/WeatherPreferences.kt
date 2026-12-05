@@ -2,6 +2,7 @@ package com.horizon.weather.data
 
 import android.annotation.SuppressLint
 import android.content.Context
+import com.horizon.weather.model.HolidayCategory
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherCondition
@@ -30,6 +31,7 @@ object WeatherPreferences {
     private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
     private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
     private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
+    private const val KEY_ENABLED_HOLIDAY_CATEGORIES = "enabled_holiday_categories"
     private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
     private const val KEY_LAST_NOTIF_KEY = "last_alert_notif_key"
     private const val KEY_LAST_NOTIF_TIME = "last_alert_notif_time"
@@ -206,6 +208,24 @@ object WeatherPreferences {
     fun loadSeasonalDecorEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_SEASONAL_DECOR, true)
+    }
+
+    fun saveEnabledHolidayCategories(context: Context, categories: Set<HolidayCategory>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_ENABLED_HOLIDAY_CATEGORIES, categories.map { it.name }.toSet())
+            .apply()
+    }
+
+    fun loadEnabledHolidayCategories(context: Context): Set<HolidayCategory> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_ENABLED_HOLIDAY_CATEGORIES)) {
+            return HolidayCategory.entries.toSet()
+        }
+        val raw = prefs.getStringSet(KEY_ENABLED_HOLIDAY_CATEGORIES, null) ?: return HolidayCategory.entries.toSet()
+        return raw.mapNotNull { name ->
+            runCatching { HolidayCategory.valueOf(name) }.getOrNull()
+        }.toSet()
     }
 
     fun saveWindUnit(context: Context, unit: WindUnit) {

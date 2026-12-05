@@ -12,6 +12,7 @@ import com.horizon.weather.data.DeviceLocationProvider
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.OpenMeteoRepository
 import com.horizon.weather.data.WeatherPreferences
+import com.horizon.weather.model.HolidayCategory
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.SeasonalEvent
 import com.horizon.weather.model.TempUnit
@@ -38,6 +39,7 @@ data class WeatherUiState(
     val animationOverride: WeatherCondition? = null,
     val isNightOverride: Boolean? = null,
     val seasonalDecorEnabled: Boolean = true,
+    val enabledHolidayCategories: Set<HolidayCategory> = HolidayCategory.entries.toSet(),
     val seasonalOverride: SeasonalEvent? = null,
     val windOverrideKmh: Int? = null,
     val locationMode: LocationMode = LocationMode.AUTOMATIC,
@@ -77,6 +79,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedInterval = WeatherPreferences.loadRefreshIntervalMinutes(application)
         val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
         val savedSeasonalDecor = WeatherPreferences.loadSeasonalDecorEnabled(application)
+        val savedHolidayCategories = WeatherPreferences.loadEnabledHolidayCategories(application)
         val savedAlertNotifs = WeatherPreferences.loadAlertNotificationsEnabled(application)
         val savedShowClock = WeatherPreferences.loadWidgetShowClock(application)
         val savedTextScale = WeatherPreferences.loadWidgetTextScale(application)
@@ -93,6 +96,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 refreshIntervalMinutes = savedInterval,
                 devAnimationBarEnabled = savedDevBar,
                 seasonalDecorEnabled = savedSeasonalDecor,
+                enabledHolidayCategories = savedHolidayCategories,
                 alertNotificationsEnabled = savedAlertNotifs,
                 widgetShowClock = savedShowClock,
                 widgetTextScale = savedTextScale,
@@ -158,6 +162,13 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val next = !_uiState.value.seasonalDecorEnabled
         WeatherPreferences.saveSeasonalDecorEnabled(getApplication(), next)
         _uiState.update { it.copy(seasonalDecorEnabled = next) }
+    }
+
+    fun toggleHolidayCategory(category: HolidayCategory) {
+        val current = _uiState.value.enabledHolidayCategories
+        val next = if (category in current) current - category else current + category
+        WeatherPreferences.saveEnabledHolidayCategories(getApplication(), next)
+        _uiState.update { it.copy(enabledHolidayCategories = next) }
     }
 
     fun setSeasonalOverride(event: SeasonalEvent?) {

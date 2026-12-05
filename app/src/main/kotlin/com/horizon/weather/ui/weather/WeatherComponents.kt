@@ -843,26 +843,13 @@ fun DemoSceneSwitcherBar(
                     selected = seasonalOverride == null,
                     onClick = { onSelectSeasonal(null) },
                 )
-                SceneChip(
-                    label = "None",
-                    selected = seasonalOverride == SeasonalEvent.NONE,
-                    onClick = { onSelectSeasonal(SeasonalEvent.NONE) },
-                )
-                SceneChip(
-                    label = "Christmas",
-                    selected = seasonalOverride == SeasonalEvent.CHRISTMAS,
-                    onClick = { onSelectSeasonal(SeasonalEvent.CHRISTMAS) },
-                )
-                SceneChip(
-                    label = "Halloween",
-                    selected = seasonalOverride == SeasonalEvent.HALLOWEEN,
-                    onClick = { onSelectSeasonal(SeasonalEvent.HALLOWEEN) },
-                )
-                SceneChip(
-                    label = "Easter",
-                    selected = seasonalOverride == SeasonalEvent.EASTER,
-                    onClick = { onSelectSeasonal(SeasonalEvent.EASTER) },
-                )
+                SeasonalEvent.entries.forEach { ev ->
+                    SceneChip(
+                        label = ev.label,
+                        selected = seasonalOverride == ev,
+                        onClick = { onSelectSeasonal(ev) },
+                    )
+                }
             }
         }
         if (onSelectWind != null) {

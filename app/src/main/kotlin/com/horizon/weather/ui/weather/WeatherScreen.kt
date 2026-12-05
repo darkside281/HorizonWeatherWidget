@@ -88,6 +88,7 @@ import com.horizon.weather.data.DemoWeatherFactory
 import com.horizon.weather.data.GitHubUpdateChecker
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.UpdateCheckResult
+import com.horizon.weather.model.HolidayCategory
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.SeasonalEvent
 import kotlinx.coroutines.launch
@@ -177,6 +178,7 @@ fun WeatherScreen(
         onSelectRefreshInterval = viewModel::setRefreshInterval,
         onToggleDevAnimationBar = viewModel::toggleDevAnimationBar,
         onToggleSeasonalDecor = viewModel::toggleSeasonalDecor,
+        onToggleHolidayCategory = viewModel::toggleHolidayCategory,
         onSetAnimationOverride = viewModel::setAnimationOverride,
         onToggleNightOverride = viewModel::toggleNightOverride,
         onSetSeasonalOverride = viewModel::setSeasonalOverride,
@@ -213,6 +215,7 @@ fun WeatherScreenContent(
     onSelectRefreshInterval: (Int) -> Unit = {},
     onToggleDevAnimationBar: () -> Unit = {},
     onToggleSeasonalDecor: () -> Unit = {},
+    onToggleHolidayCategory: (HolidayCategory) -> Unit = {},
     onSetAnimationOverride: (WeatherCondition?) -> Unit = {},
     onToggleNightOverride: () -> Unit = {},
     onSetSeasonalOverride: (SeasonalEvent?) -> Unit = {},
@@ -237,7 +240,9 @@ fun WeatherScreenContent(
         else -> snapshot.isDay
     }
     val palette = visualCondition.toPalette(isDay = visualIsDay)
-    val autoSeasonalEvent = remember { SeasonalEvent.forDate() }
+    val autoSeasonalEvent = remember(state.enabledHolidayCategories) {
+        SeasonalEvent.forDate(enabledCategories = state.enabledHolidayCategories)
+    }
     val activeSeasonalEvent = state.seasonalOverride
         ?: if (state.seasonalDecorEnabled) autoSeasonalEvent else SeasonalEvent.NONE
     var isRadarFullscreen by remember { mutableStateOf(false) }
@@ -717,6 +722,7 @@ fun WeatherScreenContent(
                 widgetLocation = state.widgetLocation,
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
                 seasonalDecorEnabled = state.seasonalDecorEnabled,
+                enabledHolidayCategories = state.enabledHolidayCategories,
                 alertNotificationsEnabled = state.alertNotificationsEnabled,
                 devAnimationBarEnabled = state.devAnimationBarEnabled,
                 widgetShowClock = state.widgetShowClock,
@@ -730,6 +736,7 @@ fun WeatherScreenContent(
                 onSelectWidgetLocation = onSelectWidgetLocation,
                 onSelectRefreshInterval = onSelectRefreshInterval,
                 onToggleSeasonalDecor = onToggleSeasonalDecor,
+                onToggleHolidayCategory = onToggleHolidayCategory,
                 onToggleAlertNotifications = onToggleAlertNotifications,
                 onToggleDevAnimationBar = onToggleDevAnimationBar,
                 onToggleWidgetShowClock = onToggleWidgetShowClock,

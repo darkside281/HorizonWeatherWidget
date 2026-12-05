@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -135,9 +136,6 @@ fun IllustratedLandscapeCanvas(
                     illuminationPct = moonIllumination,
                 )
             }
-            if (seasonalEvent == SeasonalEvent.HALLOWEEN && condition != WeatherCondition.THUNDERSTORM) {
-                drawHalloweenBats(w, h, drift)
-            }
         }
 
         var activeLightningIntensity = 0f
@@ -154,6 +152,24 @@ fun IllustratedLandscapeCanvas(
             WeatherCondition.THUNDERSTORM -> {
                 activeLightningIntensity = drawRandomLightning(w, h, stormClock, palette.celestialGlow)
             }
+            else -> Unit
+        }
+
+        // 2b. Seasonal sky-level effects (Fireworks, sky lanterns, rainbow, bats, Eid crescent shimmer)
+        when (seasonalEvent) {
+            SeasonalEvent.BONFIRE_NIGHT -> drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+            SeasonalEvent.DIWALI -> drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+            SeasonalEvent.NEW_YEARS -> {
+                drawFireworks(w, h, stormClock, champagneGoldOnly = true)
+                drawSkyLanterns(w, h, smokePhase)
+            }
+            SeasonalEvent.LUNAR_NEW_YEAR -> {
+                drawFireworks(w, h, stormClock, champagneGoldOnly = false)
+                drawSkyLanterns(w, h, smokePhase)
+            }
+            SeasonalEvent.EID -> drawEidSkyShimmer(w, h, twinkle, isNight = effectiveNight)
+            SeasonalEvent.ST_PATRICKS -> drawValleyRainbow(w, h)
+            SeasonalEvent.HALLOWEEN -> drawHalloweenBats(w, h, drift, isNight = effectiveNight)
             else -> Unit
         }
 
@@ -290,7 +306,7 @@ fun IllustratedLandscapeCanvas(
                 windowGlow = palette.windowGlow,
             )
 
-            // 9b. Seasonal holiday decorations right beside the cabin (Christmas, Halloween, Easter)
+            // 9b. Seasonal holiday decorations right beside the cabin
             if (seasonalEvent != SeasonalEvent.NONE) {
                 drawSeasonalCabinAdditions(
                     event = seasonalEvent,
@@ -298,6 +314,7 @@ fun IllustratedLandscapeCanvas(
                     cabinY = cabinY,
                     scale = cabinScale,
                     twinkle = twinkle,
+                    smokePhase = smokePhase,
                     isNight = effectiveNight || condition == WeatherCondition.GOLDEN_HOUR,
                     snowy = isSnowy,
                 )
@@ -349,6 +366,18 @@ fun IllustratedLandscapeCanvas(
             isRainy -> drawRainStreaks(w, h * 0.90f, particlePhase, heavy = condition == WeatherCondition.THUNDERSTORM)
             isSnowy -> drawSnowflakes(w, h * 0.90f, particlePhase)
             condition == WeatherCondition.FOGGY -> drawFogLayers(w, h, drift, isNight = effectiveNight)
+        }
+
+        // 13. Seasonal atmospheric foreground particles
+        when (seasonalEvent) {
+            SeasonalEvent.VALENTINES -> drawDriftingPetals(w, h, smokePhase, roseTint = true)
+            SeasonalEvent.SPRING_BLOSSOMS -> drawDriftingPetals(w, h, smokePhase, roseTint = false)
+            SeasonalEvent.MIDSUMMER -> drawMidsummerFireflies(w, h, smokePhase, twinkle)
+            SeasonalEvent.HALLOWEEN -> drawHalloweenAtmosphere(w, h, smokePhase, twinkle, isNight = effectiveNight)
+            SeasonalEvent.HOLI -> drawHoliColorClouds(w, h, smokePhase)
+            SeasonalEvent.VESAK -> drawVesakRiverLotuses(w, h, smokePhase, twinkle, isNight = effectiveNight)
+            SeasonalEvent.DIWALI, SeasonalEvent.EID -> drawGoldenLightMotes(w, h, smokePhase, twinkle, isNight = effectiveNight)
+            else -> Unit
         }
     }
 }
@@ -1143,13 +1172,26 @@ private fun DrawScope.drawSeasonalCabinAdditions(
     cabinY: Float,
     scale: Float,
     twinkle: Float,
+    smokePhase: Float,
     isNight: Boolean,
     snowy: Boolean,
 ) {
     when (event) {
-        SeasonalEvent.CHRISTMAS -> drawChristmasCabinDecor(cabinX, cabinY, scale, twinkle, isNight, snowy)
-        SeasonalEvent.HALLOWEEN -> drawHalloweenCabinDecor(cabinX, cabinY, scale, twinkle, isNight)
+        SeasonalEvent.CHRISTMAS -> drawChristmasCabinDecor(cabinX, cabinY, scale, twinkle, smokePhase, isNight, snowy)
+        SeasonalEvent.NEW_YEARS -> drawNewYearsCabinDecor(cabinX, cabinY, scale, twinkle, isNight)
+        SeasonalEvent.VALENTINES -> drawValentinesCabinDecor(cabinX, cabinY, scale, twinkle, isNight)
+        SeasonalEvent.ST_PATRICKS -> drawStPatricksCabinDecor(cabinX, cabinY, scale, twinkle)
         SeasonalEvent.EASTER -> drawEasterCabinDecor(cabinX, cabinY, scale)
+        SeasonalEvent.SPRING_BLOSSOMS -> drawSpringBlossomTree(cabinX, cabinY, scale)
+        SeasonalEvent.MIDSUMMER -> drawBonfireDecor(cabinX, cabinY, scale, twinkle, smokePhase, large = false)
+        SeasonalEvent.HALLOWEEN -> drawHalloweenCabinDecor(cabinX, cabinY, scale, twinkle, smokePhase, isNight)
+        SeasonalEvent.BONFIRE_NIGHT -> drawBonfireDecor(cabinX, cabinY, scale, twinkle, smokePhase, large = true)
+        SeasonalEvent.DIWALI -> drawDiwaliCabinDecor(cabinX, cabinY, scale, smokePhase, isNight)
+        SeasonalEvent.HOLI -> drawHoliCabinDecor(cabinX, cabinY, scale)
+        SeasonalEvent.EID -> drawEidCabinDecor(cabinX, cabinY, scale, smokePhase, isNight)
+        SeasonalEvent.HANUKKAH -> drawHanukkahCabinDecor(cabinX, cabinY, scale, smokePhase, isNight)
+        SeasonalEvent.LUNAR_NEW_YEAR -> drawLunarNewYearCabinDecor(cabinX, cabinY, scale, smokePhase, isNight)
+        SeasonalEvent.VESAK -> drawVesakCabinDecor(cabinX, cabinY, scale, smokePhase, isNight)
         SeasonalEvent.NONE -> Unit
     }
 }
@@ -1159,6 +1201,7 @@ private fun DrawScope.drawChristmasCabinDecor(
     cabinY: Float,
     scale: Float,
     twinkle: Float,
+    smokePhase: Float,
     isNight: Boolean,
     snowy: Boolean,
 ) {
@@ -1181,12 +1224,13 @@ private fun DrawScope.drawChristmasCabinDecor(
             val u = (t - 0.5f) * 2f
             Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
         }
-        val pulse = 0.65f + 0.35f * sin((twinkle + i * 0.22f) * PI).toFloat().let { it * it }
+        val wave = 0.5f + 0.5f * sin((smokePhase * 2f + i * 0.27f) * 2.0 * PI).toFloat()
+        val pulse = 0.35f + 0.65f * (wave * wave)
         val c = bulbColors[i % bulbColors.size]
         if (isNight) {
-            drawCircle(c.copy(alpha = 0.38f * pulse), radius = scale * 0.11f, center = pt)
+            drawCircle(c.copy(alpha = 0.42f * pulse), radius = scale * (0.08f + 0.06f * pulse), center = pt)
         }
-        drawCircle(c.copy(alpha = (0.85f * pulse).coerceIn(0.4f, 1f)), radius = scale * 0.042f, center = pt)
+        drawCircle(c.copy(alpha = (0.35f + 0.65f * pulse).coerceIn(0.30f, 1f)), radius = scale * (0.036f + 0.012f * pulse), center = pt)
     }
 
     // 2. Decorated Christmas Pine Tree right beside the cabin porch
@@ -1230,37 +1274,86 @@ private fun DrawScope.drawChristmasCabinDecor(
         drawPath(snowTip, color = Color(0xEBFFFFFF))
     }
 
-    // Glowing golden star topper
+    // Glowing twinkling golden star topper
     val starCenter = Offset(treeX, treeBaseY - treeH - scale * 0.04f)
+    val starPulse = 0.65f + 0.35f * sin((twinkle + 0.15f) * PI).toFloat().let { it * it }
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xBBFFE066), Color.Transparent),
+            colors = listOf(Color(0xFFE5FF88).copy(alpha = (if (isNight) 0.82f else 0.55f) * starPulse), Color.Transparent),
             center = starCenter,
-            radius = scale * 0.28f,
+            radius = scale * (0.24f + 0.10f * starPulse),
         ),
-        radius = scale * 0.28f,
+        radius = scale * (0.24f + 0.10f * starPulse),
         center = starCenter,
     )
-    drawCircle(color = Color(0xFFFFEE88), radius = scale * 0.075f, center = starCenter)
+    drawCircle(color = Color(0xFFFFEE88), radius = scale * (0.068f + 0.015f * starPulse), center = starCenter)
+    drawCircle(color = Color.White.copy(alpha = 0.75f * starPulse), radius = scale * 0.032f, center = starCenter)
 
-    // Twinkling ornaments / fairy lights on the tree
+    // Twinkling Christmas tree fairy lights (independent harmonic frequencies + bright sparkle glints)
     val ornaments = listOf(
-        Triple(-0.10f, 0.72f, Color(0xFFFF5252)),
-        Triple(0.14f, 0.64f, Color(0xFFFFD740)),
-        Triple(-0.22f, 0.48f, Color(0xFF40C4FF)),
-        Triple(0.06f, 0.44f, Color(0xFFFF5252)),
-        Triple(0.24f, 0.38f, Color(0xFF69F0AE)),
-        Triple(-0.28f, 0.24f, Color(0xFFFFD740)),
-        Triple(0.00f, 0.22f, Color(0xFF40C4FF)),
-        Triple(0.26f, 0.20f, Color(0xFFFF5252)),
+        Triple(-0.08f, 0.76f, Color(0xFFFF5252)),
+        Triple(0.12f, 0.68f, Color(0xFFFFD740)),
+        Triple(-0.20f, 0.54f, Color(0xFF40C4FF)),
+        Triple(0.05f, 0.50f, Color(0xFFFF6E9A)),
+        Triple(0.22f, 0.44f, Color(0xFF69F0AE)),
+        Triple(-0.14f, 0.37f, Color(0xFFFFD740)),
+        Triple(0.14f, 0.31f, Color(0xFFFF5252)),
+        Triple(-0.30f, 0.24f, Color(0xFF69F0AE)),
+        Triple(-0.02f, 0.21f, Color(0xFF40C4FF)),
+        Triple(0.28f, 0.19f, Color(0xFFFFD740)),
     )
     ornaments.forEachIndexed { idx, (ox, oy, color) ->
         val pos = Offset(treeX + treeHalfW * ox * 1.9f, treeBaseY - treeH * oy)
-        val pulse = 0.60f + 0.40f * sin((twinkle + idx * 0.19f) * PI).toFloat().let { it * it }
-        if (isNight) {
-            drawCircle(color.copy(alpha = 0.35f * pulse), radius = scale * 0.11f, center = pos)
+        val freq = if (idx % 3 == 0) 3f else 2f
+        val phaseOffset = (idx * 0.37f) % 1f
+        val raw = 0.5f + 0.5f * sin((smokePhase * freq + phaseOffset) * 2.0 * PI).toFloat()
+        val sparkle = raw * raw * raw // crisp dim-to-bright twinkle curve
+
+        // Soft color glow halo (stronger at night, subtle in daytime)
+        val haloAlpha = (if (isNight) 0.58f else 0.26f) * (0.15f + 0.85f * sparkle)
+        val haloRadius = scale * (0.075f + 0.085f * sparkle)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(color.copy(alpha = haloAlpha), Color.Transparent),
+                center = pos,
+                radius = haloRadius,
+            ),
+            radius = haloRadius,
+            center = pos,
+        )
+
+        // Bulb body
+        val bulbAlpha = (0.28f + 0.72f * sparkle).coerceIn(0.25f, 1f)
+        val bulbRadius = scale * (0.036f + 0.020f * sparkle)
+        drawCircle(color = color.copy(alpha = bulbAlpha), radius = bulbRadius, center = pos)
+
+        // Bright white-hot twinkle core + tiny 4-point star glint on peak brightness
+        if (sparkle > 0.35f) {
+            val glintAlpha = ((sparkle - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            drawCircle(
+                color = Color.White.copy(alpha = glintAlpha * 0.92f),
+                radius = scale * (0.018f + 0.012f * glintAlpha),
+                center = pos,
+            )
+            if (glintAlpha > 0.35f) {
+                val arm = scale * (0.055f + 0.045f * glintAlpha)
+                val glintColor = Color.White.copy(alpha = glintAlpha * (if (isNight) 0.85f else 0.60f))
+                drawLine(
+                    color = glintColor,
+                    start = Offset(pos.x - arm, pos.y),
+                    end = Offset(pos.x + arm, pos.y),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = glintColor,
+                    start = Offset(pos.x, pos.y - arm),
+                    end = Offset(pos.x, pos.y + arm),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
-        drawCircle(color.copy(alpha = (0.92f * pulse).coerceIn(0.45f, 1f)), radius = scale * 0.045f, center = pos)
     }
 
     // Tiny wrapped gift box under the tree
@@ -1285,82 +1378,322 @@ private fun DrawScope.drawHalloweenCabinDecor(
     cabinY: Float,
     scale: Float,
     twinkle: Float,
+    smokePhase: Float,
     isNight: Boolean,
 ) {
-    // Cluster of 3 glowing pumpkins / jack-o'-lanterns beside the cabin
-    val pumpkins = listOf(
-        Triple(cabinX - scale * 0.96f, cabinY + scale * 0.02f, scale * 0.22f),
-        Triple(cabinX - scale * 1.30f, cabinY + scale * 0.05f, scale * 0.16f),
-        Triple(cabinX + scale * 0.96f, cabinY + scale * 0.03f, scale * 0.18f),
-    )
-    val flicker = 0.78f + 0.22f * sin(twinkle * 3.0 * PI).toFloat().let { it * it }
+    // 1. Spooky twinkling purple & pumpkin-orange roofline fairy lights along the cabin eaves
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val spookyBulbs = listOf(Color(0xFFFF9100), Color(0xFFB388FF), Color(0xFF76FF03), Color(0xFFFF6D00))
 
-    pumpkins.forEach { (px, py, r) ->
-        val center = Offset(px, py - r * 0.78f)
-        // Warm jack-o'-lantern ground & aura glow at night/dusk
-        if (isNight) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x99FF9100).copy(alpha = 0.55f * flicker), Color.Transparent),
-                    center = center,
-                    radius = r * 2.6f,
-                ),
-                radius = r * 2.6f,
-                center = center,
-            )
+    for (i in 0..6) {
+        val t = i / 6f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
         }
+        val wave = 0.5f + 0.5f * sin((smokePhase * 2f + i * 0.31f) * 2.0 * PI).toFloat()
+        val pulse = 0.30f + 0.70f * (wave * wave)
+        val c = spookyBulbs[i % spookyBulbs.size]
+        drawCircle(
+            color = c.copy(alpha = (if (isNight) 0.45f else 0.18f) * pulse),
+            radius = scale * (0.075f + 0.06f * pulse),
+            center = pt,
+        )
+        drawCircle(
+            color = c.copy(alpha = (0.40f + 0.60f * pulse).coerceIn(0.35f, 1f)),
+            radius = scale * (0.036f + 0.012f * pulse),
+            center = pt,
+        )
+    }
+
+    // 2. Delicate spiderweb tucked under the right cabin eave
+    val webCorner = Offset(left + bodyW * 0.96f, top + scale * 0.06f)
+    val webR = scale * 0.28f
+    val webColor = Color(0xFFE0E7FF).copy(alpha = if (isNight) 0.38f else 0.48f)
+    for (spoke in 0..3) {
+        val ang = Math.toRadians(100.0 + spoke * 24.0)
+        drawLine(
+            color = webColor,
+            start = webCorner,
+            end = Offset(webCorner.x + (cos(ang) * webR).toFloat(), webCorner.y + (sin(ang) * webR).toFloat()),
+            strokeWidth = 0.9f,
+        )
+    }
+    for (ring in 1..2) {
+        val rr = webR * (ring * 0.44f)
+        drawArc(
+            color = webColor,
+            startAngle = 100f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(webCorner.x - rr, webCorner.y - rr),
+            size = Size(rr * 2f, rr * 2f),
+            style = Stroke(width = 0.9f),
+        )
+    }
+
+    // 3. Crooked spooky bare dead tree beside the cabin with a tiny hanging glowing lantern
+    val treeX = cabinX - scale * 1.38f
+    val treeBaseY = cabinY + scale * 0.05f
+    val treeColor = if (isNight) Color(0xFF1A1526) else Color(0xFF33262E)
+    val trunkPath = Path().apply {
+        moveTo(treeX - scale * 0.07f, treeBaseY)
+        quadraticTo(treeX - scale * 0.02f, treeBaseY - scale * 0.55f, treeX - scale * 0.14f, treeBaseY - scale * 1.15f)
+        lineTo(treeX - scale * 0.05f, treeBaseY - scale * 1.15f)
+        quadraticTo(treeX + scale * 0.06f, treeBaseY - scale * 0.55f, treeX + scale * 0.08f, treeBaseY)
+        close()
+    }
+    drawPath(trunkPath, color = treeColor)
+    // Gnarled branches
+    val branchStroke = Stroke(width = (scale * 0.055f).coerceAtLeast(2.0f), cap = StrokeCap.Round)
+    val branch1 = Path().apply {
+        moveTo(treeX - scale * 0.08f, treeBaseY - scale * 0.78f)
+        quadraticTo(treeX - scale * 0.36f, treeBaseY - scale * 0.96f, treeX - scale * 0.44f, treeBaseY - scale * 1.24f)
+    }
+    val branch2 = Path().apply {
+        moveTo(treeX - scale * 0.06f, treeBaseY - scale * 0.92f)
+        quadraticTo(treeX + scale * 0.24f, treeBaseY - scale * 1.12f, treeX + scale * 0.34f, treeBaseY - scale * 1.02f)
+    }
+    val branch3 = Path().apply {
+        moveTo(treeX - scale * 0.10f, treeBaseY - scale * 1.10f)
+        quadraticTo(treeX - scale * 0.02f, treeBaseY - scale * 1.32f, treeX + scale * 0.10f, treeBaseY - scale * 1.42f)
+    }
+    drawPath(branch1, color = treeColor, style = branchStroke)
+    drawPath(branch2, color = treeColor, style = branchStroke)
+    drawPath(branch3, color = treeColor, style = Stroke(width = (scale * 0.038f).coerceAtLeast(1.5f), cap = StrokeCap.Round))
+
+    // Hanging orange lantern swaying gently from the right branch
+    val sway = sin(smokePhase * 2.0 * PI).toFloat() * scale * 0.03f
+    val hangAnchor = Offset(treeX + scale * 0.28f, treeBaseY - scale * 1.03f)
+    val lanternPos = Offset(hangAnchor.x + sway, hangAnchor.y + scale * 0.19f)
+    val lanternPulse = 0.72f + 0.28f * sin((smokePhase * 3f + 0.2f) * 2.0 * PI).toFloat().let { it * it }
+    drawLine(
+        color = treeColor,
+        start = hangAnchor,
+        end = lanternPos,
+        strokeWidth = 1.2f,
+    )
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFF9100).copy(alpha = (if (isNight) 0.65f else 0.30f) * lanternPulse), Color.Transparent),
+            center = lanternPos,
+            radius = scale * 0.22f,
+        ),
+        radius = scale * 0.22f,
+        center = lanternPos,
+    )
+    drawCircle(color = Color(0xFFFFB74D), radius = scale * 0.055f, center = lanternPos)
+    drawCircle(color = Color(0xFFFFF8E1).copy(alpha = 0.9f * lanternPulse), radius = scale * 0.026f, center = lanternPos)
+
+    // 4. Cluster of 3 glowing carved jack-o'-lanterns beside the cabin
+    val pumpkins = listOf(
+        Triple(cabinX - scale * 0.96f, cabinY + scale * 0.02f, scale * 0.24f),
+        Triple(cabinX - scale * 1.28f, cabinY + scale * 0.06f, scale * 0.17f),
+        Triple(cabinX + scale * 0.96f, cabinY + scale * 0.03f, scale * 0.20f),
+    )
+
+    pumpkins.forEachIndexed { idx, (px, py, r) ->
+        val flicker = 0.72f + 0.28f * sin((smokePhase * 3f + idx * 0.33f) * 2.0 * PI).toFloat().let { it * it }
+        val center = Offset(px, py - r * 0.78f)
+        // Warm jack-o'-lantern ground & aura glow
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFFF9100).copy(alpha = (if (isNight) 0.62f else 0.22f) * flicker),
+                    Color.Transparent,
+                ),
+                center = center,
+                radius = r * 2.8f,
+            ),
+            radius = r * 2.8f,
+            center = center,
+        )
         // Little green stem
         drawLine(
             color = Color(0xFF3E6B2C),
             start = Offset(center.x, center.y - r * 0.72f),
-            end = Offset(center.x + r * 0.14f, center.y - r * 1.12f),
+            end = Offset(center.x + r * 0.14f, center.y - r * 1.14f),
             strokeWidth = (r * 0.22f).coerceAtLeast(1.8f),
             cap = StrokeCap.Round,
         )
         // Ribbed pumpkin body
         drawOval(
             color = Color(0xFFE65100),
-            topLeft = Offset(center.x - r * 1.05f, center.y - r * 0.80f),
-            size = Size(r * 2.10f, r * 1.60f),
+            topLeft = Offset(center.x - r * 1.08f, center.y - r * 0.80f),
+            size = Size(r * 2.16f, r * 1.60f),
         )
         drawOval(
             color = Color(0xFFFF7A1A),
-            topLeft = Offset(center.x - r * 0.65f, center.y - r * 0.80f),
-            size = Size(r * 1.30f, r * 1.60f),
+            topLeft = Offset(center.x - r * 0.66f, center.y - r * 0.80f),
+            size = Size(r * 1.32f, r * 1.60f),
         )
-        // Carved glowing eyes & smile
-        val faceColor = if (isNight) Color(0xFFFFE57F).copy(alpha = flicker) else Color(0xFF3E1C00)
-        drawCircle(faceColor, radius = r * 0.15f, center = Offset(center.x - r * 0.30f, center.y - r * 0.14f))
-        drawCircle(faceColor, radius = r * 0.15f, center = Offset(center.x + r * 0.30f, center.y - r * 0.14f))
+        // Carved glowing triangular eyes & mischievous grin
+        val faceColor = if (isNight) Color(0xFFFFEE88).copy(alpha = flicker) else Color(0xFF3E1C00)
+        val leftEye = Path().apply {
+            moveTo(center.x - r * 0.44f, center.y - r * 0.04f)
+            lineTo(center.x - r * 0.28f, center.y - r * 0.34f)
+            lineTo(center.x - r * 0.14f, center.y - r * 0.04f)
+            close()
+        }
+        val rightEye = Path().apply {
+            moveTo(center.x + r * 0.14f, center.y - r * 0.04f)
+            lineTo(center.x + r * 0.28f, center.y - r * 0.34f)
+            lineTo(center.x + r * 0.44f, center.y - r * 0.04f)
+            close()
+        }
+        drawPath(leftEye, color = faceColor)
+        drawPath(rightEye, color = faceColor)
         val smile = Path().apply {
-            moveTo(center.x - r * 0.42f, center.y + r * 0.20f)
-            quadraticTo(center.x, center.y + r * 0.48f, center.x + r * 0.42f, center.y + r * 0.20f)
+            moveTo(center.x - r * 0.46f, center.y + r * 0.16f)
+            lineTo(center.x - r * 0.22f, center.y + r * 0.36f)
+            lineTo(center.x, center.y + r * 0.24f)
+            lineTo(center.x + r * 0.22f, center.y + r * 0.36f)
+            lineTo(center.x + r * 0.46f, center.y + r * 0.16f)
         }
         drawPath(
             path = smile,
             color = faceColor,
-            style = Stroke(width = (r * 0.16f).coerceAtLeast(1.4f), cap = StrokeCap.Round),
+            style = Stroke(width = (r * 0.18f).coerceAtLeast(1.6f), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
 
-private fun DrawScope.drawHalloweenBats(w: Float, h: Float, drift: Float) {
+private fun DrawScope.drawHalloweenBats(w: Float, h: Float, drift: Float, isNight: Boolean = true) {
     val span = w * 1.35f
     val bats = listOf(
-        Triple(0.62f, 0.18f, 8.5f),
-        Triple(0.69f, 0.23f, 6.8f),
-        Triple(0.75f, 0.15f, 6.0f),
+        Triple(0.18f, 0.20f, 11.5f),
+        Triple(0.28f, 0.26f, 8.5f),
+        Triple(0.56f, 0.17f, 12.5f),
+        Triple(0.65f, 0.23f, 9.2f),
+        Triple(0.74f, 0.15f, 8.0f),
+        Triple(0.84f, 0.29f, 10.0f),
     )
+    val batColor = if (isNight) Color(0xE60B0F1F) else Color(0xCC241A2E)
     bats.forEachIndexed { idx, (bx, by, wing) ->
-        val x = w - (((w * (1f - bx) + drift * span) % span) - w * 0.15f)
-        val flap = sin(drift * 22.0 * PI + idx * 1.7).toFloat() * wing * 0.35f
-        val y = h * by + sin(drift * 6.0 * PI + idx * 2.1).toFloat() * 5f
+        val speed = if (idx % 2 == 0) 1f else 1.25f
+        val x = w - (((w * (1f - bx) + drift * span * speed) % span) - w * 0.15f)
+        val flap = sin(drift * 26.0 * PI + idx * 1.7).toFloat() * wing * 0.42f
+        val y = h * by + sin(drift * 6.0 * PI + idx * 2.1).toFloat() * 7f
         val bat = Path().apply {
             moveTo(x - wing, y + flap)
-            quadraticTo(x - wing * 0.45f, y - wing * 0.45f, x, y + 1f)
-            quadraticTo(x + wing * 0.45f, y - wing * 0.45f, x + wing, y + flap)
+            quadraticTo(x - wing * 0.52f, y - wing * 0.58f, x - wing * 0.12f, y - wing * 0.08f)
+            quadraticTo(x, y - wing * 0.22f, x + wing * 0.12f, y - wing * 0.08f)
+            quadraticTo(x + wing * 0.52f, y - wing * 0.58f, x + wing, y + flap)
+            quadraticTo(x + wing * 0.52f, y + wing * 0.14f, x, y + wing * 0.22f)
+            quadraticTo(x - wing * 0.52f, y + wing * 0.14f, x - wing, y + flap)
+            close()
         }
-        drawPath(bat, color = Color(0xCC0D1324), style = Stroke(width = 2.0f, cap = StrokeCap.Round))
+        drawPath(bat, color = batColor)
+    }
+}
+
+private fun DrawScope.drawHalloweenAtmosphere(
+    w: Float,
+    h: Float,
+    phase: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    // 1. Subtle eerie purple-violet low valley mist across the meadow at night
+    if (isNight) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.55f to Color(0xFF7C4DFF).copy(alpha = 0.10f),
+                1.0f to Color(0xFF512DA8).copy(alpha = 0.16f),
+                startY = h * 0.68f,
+                endY = h * 0.94f,
+            ),
+            topLeft = Offset(0f, h * 0.68f),
+            size = Size(w, h * 0.26f),
+        )
+    }
+
+    // 2. Friendly translucent floating ghost bobbing softly above the left meadow/river
+    val ghostX = w * 0.20f + sin(phase * 2.0 * PI).toFloat() * (w * 0.045f)
+    val ghostY = h * 0.77f + cos(phase * 2.0 * PI * 2.0).toFloat() * 6f
+    val gw = (w * 0.052f).coerceIn(16f, 26f)
+    val gh = gw * 1.32f
+    val ghostAlpha = if (isNight) 0.78f else 0.42f
+
+    // Soft moonlit ghostly aura
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFC5CAE9).copy(alpha = (if (isNight) 0.34f else 0.14f)), Color.Transparent),
+            center = Offset(ghostX, ghostY),
+            radius = gw * 1.9f,
+        ),
+        radius = gw * 1.9f,
+        center = Offset(ghostX, ghostY),
+    )
+
+    val ghostBody = Path().apply {
+        moveTo(ghostX - gw * 0.50f, ghostY + gh * 0.45f)
+        lineTo(ghostX - gw * 0.50f, ghostY - gh * 0.10f)
+        cubicTo(
+            ghostX - gw * 0.50f, ghostY - gh * 0.62f,
+            ghostX + gw * 0.50f, ghostY - gh * 0.62f,
+            ghostX + gw * 0.50f, ghostY - gh * 0.10f,
+        )
+        lineTo(ghostX + gw * 0.50f, ghostY + gh * 0.45f)
+        // Wavy scalloped tail
+        quadraticTo(ghostX + gw * 0.32f, ghostY + gh * 0.32f, ghostX + gw * 0.16f, ghostY + gh * 0.46f)
+        quadraticTo(ghostX, ghostY + gh * 0.32f, ghostX - gw * 0.16f, ghostY + gh * 0.46f)
+        quadraticTo(ghostX - gw * 0.32f, ghostY + gh * 0.32f, ghostX - gw * 0.50f, ghostY + gh * 0.45f)
+        close()
+    }
+    drawPath(
+        path = ghostBody,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFF3F6FF).copy(alpha = ghostAlpha),
+                Color(0xFFB3C7FF).copy(alpha = ghostAlpha * 0.45f),
+            ),
+            startY = ghostY - gh * 0.55f,
+            endY = ghostY + gh * 0.48f,
+        ),
+    )
+    // Cute dark ghost eyes
+    val eyeColor = Color(0xFF1A1B33).copy(alpha = ghostAlpha)
+    drawCircle(eyeColor, radius = gw * 0.085f, center = Offset(ghostX - gw * 0.16f, ghostY - gh * 0.12f))
+    drawCircle(eyeColor, radius = gw * 0.085f, center = Offset(ghostX + gw * 0.16f, ghostY - gh * 0.12f))
+
+    // 3. Drifting spooky violet & ghostly-green will-o'-the-wisps across the meadow
+    val wisps = listOf(
+        Triple(0.10f, 0.84f, Color(0xFFB388FF)),
+        Triple(0.34f, 0.81f, Color(0xFF69F0AE)),
+        Triple(0.50f, 0.85f, Color(0xFFB388FF)),
+        Triple(0.68f, 0.83f, Color(0xFFFFAB40)),
+        Triple(0.88f, 0.80f, Color(0xFF69F0AE)),
+    )
+    wisps.forEachIndexed { idx, (wx, wy, color) ->
+        val x = w * wx + sin((phase * 2.0 * PI) + idx * 1.9).toFloat() * 14f
+        val y = h * wy + cos((phase * 2.0 * PI) + idx * 1.3).toFloat() * 8f
+        val pulse = 0.25f + 0.75f * sin((twinkle + idx * 0.23f) * PI).toFloat().let { it * it }
+        val alphaScale = if (isNight) 1f else 0.35f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(color.copy(alpha = 0.55f * pulse * alphaScale), Color.Transparent),
+                center = Offset(x, y),
+                radius = 12f,
+            ),
+            radius = 12f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.80f * pulse * alphaScale),
+            radius = 2.1f,
+            center = Offset(x, y),
+        )
     }
 }
 
@@ -1418,6 +1751,911 @@ private fun DrawScope.drawEasterCabinDecor(
             end = Offset(ex + ew * 0.42f, ey - eh * 0.50f),
             strokeWidth = 1.6f,
             cap = StrokeCap.Round,
+        )
+    }
+}
+
+private fun DrawScope.drawFireworks(
+    w: Float,
+    h: Float,
+    clock: Float,
+    champagneGoldOnly: Boolean,
+) {
+    data class Burst(val start: Float, val x: Float, val y: Float, val maxR: Float, val color: Color)
+    val bursts = if (champagneGoldOnly) {
+        listOf(
+            Burst(0.00f, 0.24f, 0.24f, w * 0.11f, Color(0xFFFFE082)),
+            Burst(0.28f, 0.56f, 0.20f, w * 0.13f, Color(0xFFFFF8E1)),
+            Burst(0.55f, 0.78f, 0.28f, w * 0.10f, Color(0xFFFFD54F)),
+            Burst(0.76f, 0.38f, 0.32f, w * 0.09f, Color(0xFFE0F7FA)),
+        )
+    } else {
+        listOf(
+            Burst(0.00f, 0.26f, 0.26f, w * 0.12f, Color(0xFFFF5252)),
+            Burst(0.25f, 0.58f, 0.22f, w * 0.13f, Color(0xFF40C4FF)),
+            Burst(0.50f, 0.76f, 0.30f, w * 0.11f, Color(0xFFFFD740)),
+            Burst(0.75f, 0.40f, 0.24f, w * 0.10f, Color(0xFFE040FB)),
+        )
+    }
+
+    bursts.forEach { b ->
+        val local = ((clock - b.start + 1f) % 1f)
+        if (local > 0.36f) return@forEach
+        val p = local / 0.36f
+        val cx = w * b.x
+        val cy = h * b.y
+        val radius = b.maxR * (1f - (1f - p) * (1f - p))
+        val alpha = ((1f - p) * 1.15f).coerceIn(0f, 0.92f)
+
+        // Soft central flash
+        if (p < 0.35f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(b.color.copy(alpha = (0.35f - p) * 1.4f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = radius * 1.3f + 8f,
+                ),
+                radius = radius * 1.3f + 8f,
+                center = Offset(cx, cy),
+            )
+        }
+
+        // Radial spark trails
+        val rays = 14
+        val gravityDrop = p * p * 18f
+        for (i in 0 until rays) {
+            val angle = (i * 2.0 * PI / rays) + (b.start * 4.0)
+            val innerR = radius * 0.48f
+            val sx = cx + (cos(angle) * innerR).toFloat()
+            val sy = cy + (sin(angle) * innerR).toFloat() + gravityDrop * 0.5f
+            val ex = cx + (cos(angle) * radius).toFloat()
+            val ey = cy + (sin(angle) * radius).toFloat() + gravityDrop
+            drawLine(
+                color = b.color.copy(alpha = alpha * 0.85f),
+                start = Offset(sx, sy),
+                end = Offset(ex, ey),
+                strokeWidth = 2.0f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = alpha),
+                radius = 1.8f,
+                center = Offset(ex, ey),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSkyLanterns(w: Float, h: Float, phase: Float) {
+    val lanterns = listOf(
+        Triple(0.18f, 0.00f, 1.0f),
+        Triple(0.35f, 0.32f, 0.85f),
+        Triple(0.64f, 0.61f, 0.95f),
+        Triple(0.84f, 0.17f, 0.78f),
+    )
+    lanterns.forEach { (lx, offset, sc) ->
+        val p = (phase + offset) % 1f
+        val x = w * lx + sin(p * 2.0 * PI + offset * 6.0).toFloat() * 14f
+        val y = h * (0.60f - p * 0.46f)
+        val alpha = (p * 5f).coerceIn(0f, 1f) * ((1f - p) * 4f).coerceIn(0f, 1f)
+        val lw = 7f * sc
+        val lh = 10f * sc
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFB74D).copy(alpha = 0.45f * alpha), Color.Transparent),
+                center = Offset(x, y),
+                radius = lw * 2.6f,
+            ),
+            radius = lw * 2.6f,
+            center = Offset(x, y),
+        )
+        drawRoundRect(
+            color = Color(0xFFFFD180).copy(alpha = 0.90f * alpha),
+            topLeft = Offset(x - lw / 2f, y - lh / 2f),
+            size = Size(lw, lh),
+            cornerRadius = CornerRadius(3f, 3f),
+        )
+    }
+}
+
+private fun DrawScope.drawValleyRainbow(w: Float, h: Float) {
+    val colors = listOf(
+        Color(0x45FF5252),
+        Color(0x45FFAB40),
+        Color(0x45FFFF00),
+        Color(0x4569F0AE),
+        Color(0x4540C4FF),
+        Color(0x457C4DFF),
+    )
+    val baseRadius = w * 0.44f
+    val center = Offset(w * 0.50f, h * 0.66f)
+    colors.forEachIndexed { idx, c ->
+        val r = baseRadius - idx * 5.5f
+        drawArc(
+            color = c,
+            startAngle = 185f,
+            sweepAngle = 170f,
+            useCenter = false,
+            topLeft = Offset(center.x - r, center.y - r),
+            size = Size(r * 2f, r * 2f),
+            style = Stroke(width = 5.5f, cap = StrokeCap.Round),
+        )
+    }
+}
+
+private fun DrawScope.drawBonfireDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    twinkle: Float,
+    smokePhase: Float,
+    large: Boolean,
+) {
+    val fx = cabinX - scale * 1.15f
+    val fy = cabinY + scale * 0.04f
+    val s = if (large) scale * 1.0f else scale * 0.72f
+    val flicker = 0.85f + 0.15f * sin(twinkle * 6.0 * PI).toFloat()
+
+    // Warm ground firelight glow
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xAAFF9100).copy(alpha = 0.55f * flicker), Color.Transparent),
+            center = Offset(fx, fy - s * 0.25f),
+            radius = s * 1.45f,
+        ),
+        radius = s * 1.45f,
+        center = Offset(fx, fy - s * 0.25f),
+    )
+
+    // Crossed wooden logs
+    drawLine(Color(0xFF5D3A1A), Offset(fx - s * 0.34f, fy), Offset(fx + s * 0.34f, fy - s * 0.14f), 3.2f, StrokeCap.Round)
+    drawLine(Color(0xFF4A2C12), Offset(fx - s * 0.34f, fy - s * 0.14f), Offset(fx + s * 0.34f, fy), 3.2f, StrokeCap.Round)
+
+    // Outer orange flame
+    val flameH = s * (0.68f * flicker)
+    val outerFlame = Path().apply {
+        moveTo(fx - s * 0.24f, fy - s * 0.06f)
+        quadraticTo(fx - s * 0.28f, fy - flameH * 0.55f, fx, fy - flameH)
+        quadraticTo(fx + s * 0.28f, fy - flameH * 0.55f, fx + s * 0.24f, fy - s * 0.06f)
+        close()
+    }
+    drawPath(outerFlame, color = Color(0xFFFF6D00))
+
+    // Inner bright yellow flame
+    val innerFlame = Path().apply {
+        moveTo(fx - s * 0.12f, fy - s * 0.06f)
+        quadraticTo(fx - s * 0.14f, fy - flameH * 0.45f, fx, fy - flameH * 0.68f)
+        quadraticTo(fx + s * 0.14f, fy - flameH * 0.45f, fx + s * 0.12f, fy - s * 0.06f)
+        close()
+    }
+    drawPath(innerFlame, color = Color(0xFFFFEE58))
+
+    // Rising glowing orange embers
+    val emberCount = if (large) 6 else 3
+    for (i in 0 until emberCount) {
+        val ep = (smokePhase * 2f + i / emberCount.toFloat()) % 1f
+        val ex = fx + sin(ep * 4.0 * PI + i * 2.0).toFloat() * s * 0.32f
+        val ey = fy - s * 0.30f - ep * s * 1.4f
+        val ea = (1f - ep).coerceIn(0f, 1f) * 0.9f
+        drawCircle(color = Color(0xFFFFAB40).copy(alpha = ea), radius = 1.8f, center = Offset(ex, ey))
+    }
+}
+
+private fun DrawScope.drawNewYearsCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val colors = listOf(Color(0xFFFFE082), Color(0xFFFFF8E1), Color(0xFFFFD54F))
+
+    for (i in 0..8) {
+        val t = i / 8f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
+        }
+        val pulse = 0.60f + 0.40f * sin((twinkle + i * 0.18f) * PI).toFloat().let { it * it }
+        val c = colors[i % colors.size]
+        if (isNight) {
+            drawCircle(c.copy(alpha = 0.40f * pulse), radius = scale * 0.11f, center = pt)
+        }
+        drawCircle(c.copy(alpha = (0.95f * pulse).coerceIn(0.45f, 1f)), radius = scale * 0.042f, center = pt)
+    }
+}
+
+private fun DrawScope.drawValentinesCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    // Glowing rose-pink heart wreath/lantern beside the cabin porch
+    val hx = cabinX - scale * 0.98f
+    val hy = cabinY - scale * 0.22f
+    val hs = scale * 0.24f
+    val pulse = 0.78f + 0.22f * sin(twinkle * 2.0 * PI).toFloat().let { it * it }
+
+    // Little wooden lantern post
+    drawLine(Color(0xFF4A2E1B), Offset(hx, cabinY + scale * 0.03f), Offset(hx, hy), 2.5f, StrokeCap.Round)
+
+    if (isNight) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFF80AB).copy(alpha = 0.55f * pulse), Color.Transparent),
+                center = Offset(hx, hy),
+                radius = hs * 2.8f,
+            ),
+            radius = hs * 2.8f,
+            center = Offset(hx, hy),
+        )
+    }
+
+    val heart = Path().apply {
+        moveTo(hx, hy + hs * 0.75f)
+        cubicTo(hx - hs * 1.2f, hy + hs * 0.1f, hx - hs * 1.1f, hy - hs * 0.85f, hx, hy - hs * 0.25f)
+        cubicTo(hx + hs * 1.1f, hy - hs * 0.85f, hx + hs * 1.2f, hy + hs * 0.1f, hx, hy + hs * 0.75f)
+        close()
+    }
+    drawPath(heart, color = Color(0xFFFF4081).copy(alpha = (0.95f * pulse).coerceIn(0.6f, 1f)))
+}
+
+private fun DrawScope.drawStPatricksCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    twinkle: Float,
+) {
+    // Little pot of gold with golden shimmer beside the cabin
+    val px = cabinX - scale * 1.05f
+    val py = cabinY + scale * 0.04f
+    val pr = scale * 0.20f
+    val shimmer = 0.7f + 0.3f * sin(twinkle * 2.0 * PI).toFloat().let { it * it }
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFD740).copy(alpha = 0.45f * shimmer), Color.Transparent),
+            center = Offset(px, py - pr * 1.1f),
+            radius = pr * 2.4f,
+        ),
+        radius = pr * 2.4f,
+        center = Offset(px, py - pr * 1.1f),
+    )
+    // Gold coins mound
+    drawOval(Color(0xFFFFD740), Offset(px - pr * 0.8f, py - pr * 1.25f), Size(pr * 1.6f, pr * 0.75f))
+    // Black cauldron pot
+    drawOval(Color(0xFF1A222B), Offset(px - pr, py - pr * 1.05f), Size(pr * 2f, pr * 1.15f))
+
+    // Emerald shamrock clusters
+    val clovers = listOf(
+        Offset(cabinX - scale * 1.38f, cabinY + scale * 0.02f),
+        Offset(cabinX - scale * 0.76f, cabinY + scale * 0.04f),
+        Offset(cabinX + scale * 0.94f, cabinY + scale * 0.03f),
+    )
+    clovers.forEach { c ->
+        val r = scale * 0.065f
+        drawCircle(Color(0xFF00C853), r, Offset(c.x - r * 0.8f, c.y - r))
+        drawCircle(Color(0xFF00E676), r, Offset(c.x + r * 0.8f, c.y - r))
+        drawCircle(Color(0xFF00C853), r, Offset(c.x, c.y - r * 2.0f))
+    }
+}
+
+private fun DrawScope.drawSpringBlossomTree(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+) {
+    val tx = cabinX - scale * 1.22f
+    val ty = cabinY + scale * 0.04f
+    val trunkH = scale * 0.95f
+
+    // Curved trunk & branches
+    drawLine(Color(0xFF5D4037), Offset(tx, ty), Offset(tx - scale * 0.05f, ty - trunkH), 4.2f, StrokeCap.Round)
+    drawLine(Color(0xFF5D4037), Offset(tx - scale * 0.03f, ty - trunkH * 0.65f), Offset(tx + scale * 0.25f, ty - trunkH * 0.95f), 2.5f, StrokeCap.Round)
+    drawLine(Color(0xFF5D4037), Offset(tx - scale * 0.03f, ty - trunkH * 0.70f), Offset(tx - scale * 0.28f, ty - trunkH * 0.95f), 2.5f, StrokeCap.Round)
+
+    // Soft pink blossom canopy puffs
+    drawCircle(Color(0xFFF48FB1), scale * 0.36f, Offset(tx - scale * 0.22f, ty - trunkH * 1.02f))
+    drawCircle(Color(0xFFF8BBD0), scale * 0.42f, Offset(tx + scale * 0.04f, ty - trunkH * 1.14f))
+    drawCircle(Color(0xFFF48FB1), scale * 0.34f, Offset(tx + scale * 0.28f, ty - trunkH * 0.98f))
+    drawCircle(Color(0xFFFCE4EC), scale * 0.24f, Offset(tx - scale * 0.02f, ty - trunkH * 1.22f))
+}
+
+private fun DrawScope.drawDriftingPetals(
+    w: Float,
+    h: Float,
+    phase: Float,
+    roseTint: Boolean,
+) {
+    val count = 18
+    val primary = if (roseTint) Color(0xFFFF80AB) else Color(0xFFF8BBD0)
+    val accent = if (roseTint) Color(0xFFFF4081) else Color(0xFFFCE4EC)
+    for (i in 0 until count) {
+        val seed = i * 37.17f
+        val rx = ((sin(seed.toDouble()) * 43758.5453).let { it - floor(it) }).toFloat()
+        val ry = ((sin((seed + 11.3f).toDouble()) * 23421.631).let { it - floor(it) }).toFloat()
+        val progress = (ry + phase) % 1f
+        val x = ((rx * w + progress * w * 0.28f + sin(progress * 4.0 * PI + i).toFloat() * 16f) % w)
+        val y = progress * h * 0.88f
+        val alpha = (progress * 5f).coerceIn(0f, 1f) * ((1f - progress) * 4f).coerceIn(0f, 1f) * 0.78f
+        drawOval(
+            color = (if (i % 2 == 0) primary else accent).copy(alpha = alpha),
+            topLeft = Offset(x, y),
+            size = Size(6.5f, 4.0f),
+        )
+    }
+}
+
+private fun DrawScope.drawMidsummerFireflies(
+    w: Float,
+    h: Float,
+    phase: Float,
+    twinkle: Float,
+) {
+    val spots = listOf(
+        Triple(0.14f, 0.78f, 0.1f), Triple(0.26f, 0.82f, 0.4f), Triple(0.38f, 0.76f, 0.7f),
+        Triple(0.49f, 0.84f, 0.2f), Triple(0.62f, 0.79f, 0.5f), Triple(0.71f, 0.85f, 0.8f),
+        Triple(0.84f, 0.81f, 0.3f), Triple(0.20f, 0.72f, 0.6f), Triple(0.55f, 0.73f, 0.9f),
+        Triple(0.90f, 0.77f, 0.15f),
+    )
+    spots.forEachIndexed { idx, (fx, fy, offset) ->
+        val x = w * fx + sin(phase * 2.0 * PI + idx * 1.4).toFloat() * 14f
+        val y = h * fy + cos(phase * 2.0 * PI + idx * 1.9).toFloat() * 9f
+        val pulse = 0.25f + 0.75f * sin((twinkle + offset) * PI).toFloat().let { it * it }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFEE58).copy(alpha = 0.65f * pulse), Color.Transparent),
+                center = Offset(x, y),
+                radius = 12f,
+            ),
+            radius = 12f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = Color(0xFFFFF59D).copy(alpha = pulse),
+            radius = 2.4f,
+            center = Offset(x, y),
+        )
+    }
+}
+
+// ============================================================================
+// Cultural & Religious Holiday Scenes (Diwali, Holi, Eid, Hanukkah, Lunar NY, Vesak)
+// ============================================================================
+
+private fun DrawScope.drawDiwaliCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    smokePhase: Float,
+    isNight: Boolean,
+) {
+    // 1. Warm saffron, marigold & magenta twinkling roofline lights
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val diwaliBulbs = listOf(Color(0xFFFFB300), Color(0xFFFF6D00), Color(0xFFFFE57F), Color(0xFFFF4081))
+
+    for (i in 0..8) {
+        val t = i / 8f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
+        }
+        val wave = 0.5f + 0.5f * sin((smokePhase * 2f + i * 0.24f) * 2.0 * PI).toFloat()
+        val pulse = 0.40f + 0.60f * (wave * wave)
+        val c = diwaliBulbs[i % diwaliBulbs.size]
+        drawCircle(c.copy(alpha = (if (isNight) 0.45f else 0.18f) * pulse), radius = scale * (0.075f + 0.05f * pulse), center = pt)
+        drawCircle(c.copy(alpha = (0.45f + 0.55f * pulse).coerceIn(0.4f, 1f)), radius = scale * 0.038f, center = pt)
+    }
+
+    // 2. Row of 5 flickering terracotta diya oil lamps lining the cabin & meadow edge
+    val diyas = listOf(-1.42f, -1.04f, -0.68f, 0.90f, 1.24f)
+    diyas.forEachIndexed { idx, xOff ->
+        val dx = cabinX + scale * xOff
+        val dy = cabinY + scale * 0.05f
+        val flicker = 0.72f + 0.28f * sin((smokePhase * 3f + idx * 0.29f) * 2.0 * PI).toFloat().let { it * it }
+        val flameCenter = Offset(dx, dy - scale * 0.14f)
+
+        // Warm golden diya glow
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFB74D).copy(alpha = (if (isNight) 0.68f else 0.28f) * flicker), Color.Transparent),
+                center = flameCenter,
+                radius = scale * (0.26f + 0.06f * flicker),
+            ),
+            radius = scale * (0.26f + 0.06f * flicker),
+            center = flameCenter,
+        )
+        // Terracotta clay bowl
+        drawArc(
+            color = Color(0xFFBF5B2C),
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(dx - scale * 0.12f, dy - scale * 0.13f),
+            size = Size(scale * 0.24f, scale * 0.16f),
+        )
+        // Flickering teardrop flame
+        val flame = Path().apply {
+            moveTo(dx, dy - scale * (0.24f + 0.03f * flicker))
+            quadraticTo(dx + scale * 0.06f, dy - scale * 0.12f, dx, dy - scale * 0.08f)
+            quadraticTo(dx - scale * 0.06f, dy - scale * 0.12f, dx, dy - scale * (0.24f + 0.03f * flicker))
+            close()
+        }
+        drawPath(flame, color = Color(0xFFFFC107).copy(alpha = 0.95f))
+        drawCircle(Color(0xFFFFFDE7).copy(alpha = flicker), radius = scale * 0.024f, center = Offset(dx, dy - scale * 0.14f))
+    }
+}
+
+private fun DrawScope.drawHoliCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+) {
+    // 1. Vibrant festive bunting flags along the cabin eaves
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val flagColors = listOf(Color(0xFFFF4081), Color(0xFFFFD740), Color(0xFF00E5FF), Color(0xFF69F0AE), Color(0xFFE040FB))
+
+    for (i in 1..7) {
+        val t = i / 8f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
+        }
+        val flag = Path().apply {
+            moveTo(pt.x - scale * 0.06f, pt.y + scale * 0.02f)
+            lineTo(pt.x + scale * 0.06f, pt.y + scale * 0.02f)
+            lineTo(pt.x, pt.y + scale * 0.16f)
+            close()
+        }
+        drawPath(flag, color = flagColors[i % flagColors.size])
+    }
+
+    // 2. Colorful gulal powder bowls beside the porch
+    val bowls = listOf(
+        Triple(cabinX - scale * 1.18f, cabinY + scale * 0.05f, Color(0xFFFF4081)),
+        Triple(cabinX - scale * 0.92f, cabinY + scale * 0.05f, Color(0xFFFFD740)),
+        Triple(cabinX + scale * 0.96f, cabinY + scale * 0.05f, Color(0xFF00E5FF)),
+    )
+    bowls.forEach { (bx, by, color) ->
+        drawCircle(color, radius = scale * 0.09f, center = Offset(bx, by - scale * 0.08f))
+        drawArc(
+            color = Color(0xFF8D6E63),
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(bx - scale * 0.12f, by - scale * 0.12f),
+            size = Size(scale * 0.24f, scale * 0.14f),
+        )
+    }
+}
+
+private fun DrawScope.drawHoliColorClouds(
+    w: Float,
+    h: Float,
+    phase: Float,
+) {
+    val colors = listOf(
+        Color(0xFFFF4081),
+        Color(0xFFFFD740),
+        Color(0xFF00E5FF),
+        Color(0xFF69F0AE),
+        Color(0xFFE040FB),
+        Color(0xFFFF6D00),
+    )
+    for (i in 0 until 18) {
+        val seed = i * 43.13f
+        val rx = ((sin(seed.toDouble()) * 43758.5453).let { it - floor(it) }).toFloat()
+        val ry = ((sin((seed + 17.7f).toDouble()) * 23421.631).let { it - floor(it) }).toFloat()
+        val p = (ry + phase) % 1f
+        val x = ((rx * w + sin(p * 2.0 * PI + i).toFloat() * 24f + w) % w)
+        val y = h * (0.86f - p * 0.52f)
+        val alpha = (p * 5f).coerceIn(0f, 1f) * ((1f - p) * 3.5f).coerceIn(0f, 1f)
+        val c = colors[i % colors.size]
+        val r = 10f + (i % 4) * 5f + p * 8f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(c.copy(alpha = 0.34f * alpha), Color.Transparent),
+                center = Offset(x, y),
+                radius = r * 1.9f,
+            ),
+            radius = r * 1.9f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = c.copy(alpha = 0.72f * alpha),
+            radius = 2.6f,
+            center = Offset(x + 3f, y - 2f),
+        )
+    }
+}
+
+private fun DrawScope.drawEidSkyShimmer(
+    w: Float,
+    h: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    // Delicate glowing golden crescent & star emblem in the left-upper sky
+    val cx = w * 0.22f
+    val cy = h * 0.23f
+    val r = (w * 0.036f).coerceIn(11f, 18f)
+    val pulse = 0.70f + 0.30f * sin((twinkle + 0.2f) * PI).toFloat().let { it * it }
+    val alphaMult = if (isNight) 1f else 0.45f
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFE082).copy(alpha = 0.36f * pulse * alphaMult), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = r * 2.8f,
+        ),
+        radius = r * 2.8f,
+        center = Offset(cx, cy),
+    )
+    // Crescent arc
+    drawArc(
+        color = Color(0xFFFFECB3).copy(alpha = 0.90f * alphaMult),
+        startAngle = 40f,
+        sweepAngle = 250f,
+        useCenter = false,
+        topLeft = Offset(cx - r, cy - r),
+        size = Size(r * 2f, r * 2f),
+        style = Stroke(width = 3.0f, cap = StrokeCap.Round),
+    )
+    // Companion twinkling star
+    val starPos = Offset(cx + r * 0.55f, cy - r * 0.15f)
+    drawCircle(Color(0xFFFFF8E1).copy(alpha = 0.95f * pulse * alphaMult), radius = 2.6f, center = starPos)
+}
+
+private fun DrawScope.drawEidCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    smokePhase: Float,
+    isNight: Boolean,
+) {
+    // 1. Warm gold & emerald twinkling roofline accents
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val eidBulbs = listOf(Color(0xFFFFD54F), Color(0xFF26A69A), Color(0xFFFFECB3))
+
+    for (i in 0..6) {
+        val t = i / 6f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
+        }
+        val wave = 0.5f + 0.5f * sin((smokePhase * 2f + i * 0.25f) * 2.0 * PI).toFloat()
+        val pulse = 0.45f + 0.55f * (wave * wave)
+        val c = eidBulbs[i % eidBulbs.size]
+        drawCircle(c.copy(alpha = (if (isNight) 0.42f else 0.16f) * pulse), radius = scale * 0.09f, center = pt)
+        drawCircle(c.copy(alpha = (0.50f + 0.50f * pulse).coerceIn(0.45f, 1f)), radius = scale * 0.036f, center = pt)
+    }
+
+    // 2. Ornate glowing fanoos lantern on a decorative stand beside the cabin
+    val postX = cabinX - scale * 1.15f
+    val postY = cabinY + scale * 0.04f
+    val pulse = 0.74f + 0.26f * sin(smokePhase * 4.0 * PI).toFloat().let { it * it }
+    drawLine(Color(0xFF4E342E), Offset(postX, postY), Offset(postX, postY - scale * 0.96f), 3.0f, StrokeCap.Round)
+    drawLine(Color(0xFF4E342E), Offset(postX, postY - scale * 0.96f), Offset(postX + scale * 0.22f, postY - scale * 0.96f), 2.4f, StrokeCap.Round)
+
+    val lx = postX + scale * 0.22f
+    val ly = postY - scale * 0.74f
+    drawLine(Color(0xFFD4AF37), Offset(lx, postY - scale * 0.96f), Offset(lx, ly - scale * 0.14f), 1.4f)
+    // Lantern halo
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFD54F).copy(alpha = (if (isNight) 0.68f else 0.28f) * pulse), Color.Transparent),
+            center = Offset(lx, ly),
+            radius = scale * 0.36f,
+        ),
+        radius = scale * 0.36f,
+        center = Offset(lx, ly),
+    )
+    // Lantern dome + hexagonal body
+    val fanoos = Path().apply {
+        moveTo(lx, ly - scale * 0.16f)
+        lineTo(lx + scale * 0.10f, ly - scale * 0.06f)
+        lineTo(lx + scale * 0.08f, ly + scale * 0.12f)
+        lineTo(lx - scale * 0.08f, ly + scale * 0.12f)
+        lineTo(lx - scale * 0.10f, ly - scale * 0.06f)
+        close()
+    }
+    drawPath(fanoos, color = Color(0xFFFFE082).copy(alpha = 0.95f))
+    drawPath(fanoos, color = Color(0xFFB8860B), style = Stroke(width = 1.6f))
+    drawCircle(Color(0xFFFFFDE7).copy(alpha = pulse), radius = scale * 0.035f, center = Offset(lx, ly + scale * 0.02f))
+}
+
+private fun DrawScope.drawHanukkahCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    smokePhase: Float,
+    isNight: Boolean,
+) {
+    // 1. Royal blue, ice-blue & silver twinkling roofline lights
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.16f, top + scale * 0.04f)
+    val roofPeak = Offset(cabinX, top - scale * 0.60f)
+    val roofRight = Offset(left + bodyW + scale * 0.16f, top + scale * 0.04f)
+    val hanukkahBulbs = listOf(Color(0xFF40C4FF), Color(0xFFFFFFFF), Color(0xFF448AFF), Color(0xFFE1F5FE))
+
+    for (i in 0..8) {
+        val t = i / 8f
+        val pt = if (t <= 0.5f) {
+            val u = t * 2f
+            Offset(roofLeft.x + (roofPeak.x - roofLeft.x) * u, roofLeft.y + (roofPeak.y - roofLeft.y) * u)
+        } else {
+            val u = (t - 0.5f) * 2f
+            Offset(roofPeak.x + (roofRight.x - roofPeak.x) * u, roofPeak.y + (roofRight.y - roofPeak.y) * u)
+        }
+        val wave = 0.5f + 0.5f * sin((smokePhase * 2f + i * 0.28f) * 2.0 * PI).toFloat()
+        val pulse = 0.35f + 0.65f * (wave * wave)
+        val c = hanukkahBulbs[i % hanukkahBulbs.size]
+        drawCircle(c.copy(alpha = (if (isNight) 0.45f else 0.18f) * pulse), radius = scale * (0.075f + 0.05f * pulse), center = pt)
+        drawCircle(c.copy(alpha = (0.45f + 0.55f * pulse).coerceIn(0.4f, 1f)), radius = scale * 0.038f, center = pt)
+    }
+
+    // 2. Glowing 9-branched golden Hanukkiah (Menorah) beside the cabin
+    val mx = cabinX - scale * 1.18f
+    val my = cabinY + scale * 0.04f
+    val gold = Color(0xFFFFD54F)
+    val darkGold = Color(0xFFD4A017)
+
+    // Base & central stem (shamash)
+    drawLine(darkGold, Offset(mx - scale * 0.18f, my), Offset(mx + scale * 0.18f, my), 3.2f, StrokeCap.Round)
+    drawLine(gold, Offset(mx, my), Offset(mx, my - scale * 0.72f), 2.8f, StrokeCap.Round)
+
+    // 4 curved pairs of side branches (8 candles + 1 taller center shamash = 9)
+    val branchOffsets = listOf(0.11f, 0.21f, 0.31f, 0.41f)
+    branchOffsets.forEachIndexed { idx, xFrac ->
+        val bx = scale * xFrac
+        val armY = my - scale * (0.34f - idx * 0.03f)
+        val topY = my - scale * 0.62f
+        val leftArc = Path().apply {
+            moveTo(mx, armY)
+            quadraticTo(mx - bx, armY, mx - bx, topY)
+        }
+        val rightArc = Path().apply {
+            moveTo(mx, armY)
+            quadraticTo(mx + bx, armY, mx + bx, topY)
+        }
+        drawPath(leftArc, color = gold, style = Stroke(width = 1.9f, cap = StrokeCap.Round))
+        drawPath(rightArc, color = gold, style = Stroke(width = 1.9f, cap = StrokeCap.Round))
+    }
+
+    // 9 flickering warm candle flames
+    val candleTips = buildList {
+        add(Offset(mx, my - scale * 0.76f)) // center shamash
+        branchOffsets.forEach { xFrac ->
+            add(Offset(mx - scale * xFrac, my - scale * 0.66f))
+            add(Offset(mx + scale * xFrac, my - scale * 0.66f))
+        }
+    }
+    candleTips.forEachIndexed { idx, tip ->
+        val flicker = 0.70f + 0.30f * sin((smokePhase * 3f + idx * 0.21f) * 2.0 * PI).toFloat().let { it * it }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFCA28).copy(alpha = (if (isNight) 0.58f else 0.25f) * flicker), Color.Transparent),
+                center = tip,
+                radius = scale * 0.14f,
+            ),
+            radius = scale * 0.14f,
+            center = tip,
+        )
+        drawCircle(Color(0xFFFFB300), radius = scale * 0.032f, center = tip)
+        drawCircle(Color(0xFFFFFDE7).copy(alpha = flicker), radius = scale * 0.017f, center = Offset(tip.x, tip.y - scale * 0.01f))
+    }
+}
+
+private fun DrawScope.drawLunarNewYearCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    smokePhase: Float,
+    isNight: Boolean,
+) {
+    // 1. Glowing red & gold silk lanterns hanging along the cabin eaves
+    val bodyW = scale * 1.45f
+    val bodyH = scale * 0.78f
+    val left = cabinX - bodyW / 2f
+    val top = cabinY - bodyH
+    val roofLeft = Offset(left - scale * 0.14f, top + scale * 0.06f)
+    val roofPeak = Offset(cabinX, top - scale * 0.56f)
+    val roofRight = Offset(left + bodyW + scale * 0.14f, top + scale * 0.06f)
+
+    val anchors = listOf(
+        roofLeft,
+        Offset((roofLeft.x + roofPeak.x) * 0.5f, (roofLeft.y + roofPeak.y) * 0.5f),
+        Offset((roofRight.x + roofPeak.x) * 0.5f, (roofRight.y + roofPeak.y) * 0.5f),
+        roofRight,
+    )
+    anchors.forEachIndexed { idx, anchor ->
+        val sway = sin((smokePhase * 2.0 * PI) + idx * 1.1).toFloat() * scale * 0.025f
+        val lx = anchor.x + sway
+        val ly = anchor.y + scale * 0.16f
+        val glow = 0.75f + 0.25f * sin((smokePhase * 2f + idx * 0.3f) * 2.0 * PI).toFloat().let { it * it }
+
+        drawLine(Color(0xFFFFD54F), anchor, Offset(lx, ly - scale * 0.07f), 1.2f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFF5252).copy(alpha = (if (isNight) 0.55f else 0.22f) * glow), Color.Transparent),
+                center = Offset(lx, ly),
+                radius = scale * 0.22f,
+            ),
+            radius = scale * 0.22f,
+            center = Offset(lx, ly),
+        )
+        // Red lantern oval + gold caps & tassel
+        drawOval(
+            color = Color(0xFFD50000),
+            topLeft = Offset(lx - scale * 0.085f, ly - scale * 0.065f),
+            size = Size(scale * 0.17f, scale * 0.13f),
+        )
+        drawOval(
+            color = Color(0xFFFF5252).copy(alpha = 0.85f * glow),
+            topLeft = Offset(lx - scale * 0.045f, ly - scale * 0.055f),
+            size = Size(scale * 0.09f, scale * 0.11f),
+        )
+        drawLine(Color(0xFFFFD54F), Offset(lx - scale * 0.05f, ly - scale * 0.065f), Offset(lx + scale * 0.05f, ly - scale * 0.065f), 2.0f)
+        drawLine(Color(0xFFFFD54F), Offset(lx, ly + scale * 0.065f), Offset(lx, ly + scale * 0.15f), 1.5f, StrokeCap.Round)
+    }
+
+    // 2. Taller celebratory lantern post beside the porch
+    val postX = cabinX - scale * 1.16f
+    val postY = cabinY + scale * 0.04f
+    drawLine(Color(0xFF5D4037), Offset(postX, postY), Offset(postX, postY - scale * 0.92f), 3.0f, StrokeCap.Round)
+    drawLine(Color(0xFF5D4037), Offset(postX - scale * 0.18f, postY - scale * 0.92f), Offset(postX + scale * 0.18f, postY - scale * 0.92f), 2.4f, StrokeCap.Round)
+    val postLantern = Offset(postX - scale * 0.16f, postY - scale * 0.76f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFF5252).copy(alpha = if (isNight) 0.58f else 0.22f), Color.Transparent),
+            center = postLantern,
+            radius = scale * 0.24f,
+        ),
+        radius = scale * 0.24f,
+        center = postLantern,
+    )
+    drawOval(
+        color = Color(0xFFD50000),
+        topLeft = Offset(postLantern.x - scale * 0.09f, postLantern.y - scale * 0.07f),
+        size = Size(scale * 0.18f, scale * 0.14f),
+    )
+    drawLine(Color(0xFFFFD54F), Offset(postLantern.x, postLantern.y + scale * 0.07f), Offset(postLantern.x, postLantern.y + scale * 0.17f), 1.6f, StrokeCap.Round)
+}
+
+private fun DrawScope.drawVesakCabinDecor(
+    cabinX: Float,
+    cabinY: Float,
+    scale: Float,
+    smokePhase: Float,
+    isNight: Boolean,
+) {
+    // Serene glowing lotus lantern beside the cabin porch
+    val lx = cabinX - scale * 1.10f
+    val ly = cabinY + scale * 0.02f
+    val pulse = 0.72f + 0.28f * sin(smokePhase * 2.0 * PI).toFloat().let { it * it }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFE082).copy(alpha = (if (isNight) 0.65f else 0.28f) * pulse), Color.Transparent),
+            center = Offset(lx, ly - scale * 0.10f),
+            radius = scale * 0.34f,
+        ),
+        radius = scale * 0.34f,
+        center = Offset(lx, ly - scale * 0.10f),
+    )
+    // Pink lotus petals cradling a warm golden light
+    drawOval(Color(0xFFF48FB1), Offset(lx - scale * 0.20f, ly - scale * 0.14f), Size(scale * 0.18f, scale * 0.11f))
+    drawOval(Color(0xFFF48FB1), Offset(lx + scale * 0.02f, ly - scale * 0.14f), Size(scale * 0.18f, scale * 0.11f))
+    drawOval(Color(0xFFF8BBD0), Offset(lx - scale * 0.12f, ly - scale * 0.19f), Size(scale * 0.24f, scale * 0.14f))
+    drawCircle(Color(0xFFFFF59D).copy(alpha = pulse), radius = scale * 0.055f, center = Offset(lx, ly - scale * 0.13f))
+}
+
+private fun DrawScope.drawVesakRiverLotuses(
+    w: Float,
+    h: Float,
+    phase: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    // Glowing floating pink & gold lotus lanterns drifting serenely along the river/valley
+    val lotuses = listOf(
+        Triple(0.32f, 0.77f, 0.0f),
+        Triple(0.45f, 0.81f, 0.25f),
+        Triple(0.56f, 0.78f, 0.55f),
+        Triple(0.64f, 0.84f, 0.80f),
+        Triple(0.24f, 0.83f, 0.40f),
+    )
+    lotuses.forEachIndexed { idx, (rx, ry, offset) ->
+        val x = w * rx + sin((phase + offset) * 2.0 * PI).toFloat() * 12f
+        val y = h * ry + cos((phase + offset) * 2.0 * PI).toFloat() * 3.5f
+        val pulse = 0.65f + 0.35f * sin((twinkle + offset) * PI).toFloat().let { it * it }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFE082).copy(alpha = (if (isNight) 0.58f else 0.25f) * pulse), Color.Transparent),
+                center = Offset(x, y),
+                radius = 16f,
+            ),
+            radius = 16f,
+            center = Offset(x, y),
+        )
+        drawOval(Color(0xFFF48FB1).copy(alpha = 0.92f), Offset(x - 7.5f, y - 3.5f), Size(15f, 7f))
+        drawOval(Color(0xFFFCE4EC).copy(alpha = 0.95f), Offset(x - 4.5f, y - 5.5f), Size(9f, 6.5f))
+        drawCircle(Color(0xFFFFF59D).copy(alpha = pulse), radius = 2.4f, center = Offset(x, y - 2.5f))
+    }
+}
+
+private fun DrawScope.drawGoldenLightMotes(
+    w: Float,
+    h: Float,
+    phase: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    val motes = listOf(
+        Triple(0.14f, 0.82f, 0.1f), Triple(0.28f, 0.77f, 0.35f), Triple(0.42f, 0.84f, 0.6f),
+        Triple(0.58f, 0.79f, 0.2f), Triple(0.74f, 0.83f, 0.75f), Triple(0.88f, 0.76f, 0.45f),
+    )
+    val alphaMult = if (isNight) 0.90f else 0.35f
+    motes.forEachIndexed { idx, (mx, my, offset) ->
+        val p = (phase + offset) % 1f
+        val x = w * mx + sin(p * 2.0 * PI + idx * 1.5).toFloat() * 12f
+        val y = h * (my - p * 0.20f)
+        val fade = (p * 4f).coerceIn(0f, 1f) * ((1f - p) * 3.5f).coerceIn(0f, 1f)
+        val pulse = 0.55f + 0.45f * sin((twinkle + offset) * PI).toFloat().let { it * it }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFD54F).copy(alpha = 0.55f * fade * pulse * alphaMult), Color.Transparent),
+                center = Offset(x, y),
+                radius = 11f,
+            ),
+            radius = 11f,
+            center = Offset(x, y),
+        )
+        drawCircle(
+            color = Color(0xFFFFF8E1).copy(alpha = 0.90f * fade * pulse * alphaMult),
+            radius = 2.2f,
+            center = Offset(x, y),
         )
     }
 }
