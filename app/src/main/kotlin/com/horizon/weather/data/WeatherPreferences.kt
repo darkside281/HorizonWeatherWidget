@@ -44,6 +44,7 @@ object WeatherPreferences {
             .edit()
             .putString(KEY_LAST_SNAPSHOT, json.encodeToString(snapshot))
             .commit()
+        HorizonWeatherContentProvider.notifyUpdated(context)
     }
 
     fun loadSnapshotOrNull(context: Context): WeatherSnapshot? {
@@ -96,6 +97,7 @@ object WeatherPreferences {
             .edit()
             .putString(KEY_WIDGET_SNAPSHOT, json.encodeToString(snapshot))
             .commit()
+        HorizonWeatherContentProvider.notifyUpdated(context)
     }
 
     fun loadWidgetSnapshot(context: Context): WeatherSnapshot {
@@ -129,6 +131,7 @@ object WeatherPreferences {
             .edit()
             .putString(KEY_TEMP_UNIT, unit.name)
             .apply()
+        HorizonWeatherContentProvider.notifyUpdated(context)
     }
 
     fun loadTempUnit(context: Context): TempUnit {

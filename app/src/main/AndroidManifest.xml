@@ -182,6 +182,10 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+        <provider
+            android:name=".data.HorizonWeatherContentProvider"
+            android:authorities="com.horizon.weather.provider"
+            android:exported="true" />
     </application>
 
 </manifest>
