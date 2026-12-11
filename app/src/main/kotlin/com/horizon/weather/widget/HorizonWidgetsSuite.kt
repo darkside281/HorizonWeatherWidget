@@ -106,7 +106,7 @@ private fun WeatherCondition.toIconRes(): Int = when (this) {
     WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
     WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
-    WeatherCondition.RAINY -> R.drawable.ic_wx_rain
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
     WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
     WeatherCondition.SNOWY -> R.drawable.ic_wx_snow
     WeatherCondition.FOGGY -> R.drawable.ic_wx_fog
@@ -117,7 +117,7 @@ private fun WeatherCondition.toCardBgRes(): Int = when (this) {
     WeatherCondition.MOSTLY_CLOUDY -> R.drawable.widget_bg_cloudy
     WeatherCondition.SUNNY -> R.drawable.widget_bg_sunny
     WeatherCondition.GOLDEN_HOUR -> R.drawable.widget_bg_sunset
-    WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
     WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
     WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
     WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy
@@ -361,6 +361,7 @@ class TransparentForecastWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val views = buildTransparentRemoteViews(context, includeDaily = true)
         appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
+        WidgetRefreshScheduler.enqueueImmediateRefresh(context, force = false)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -393,6 +394,7 @@ class TransparentCompactWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val views = buildTransparentRemoteViews(context, includeDaily = false)
         appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
+        WidgetRefreshScheduler.enqueueImmediateRefresh(context, force = false)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -441,6 +443,18 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+    // Tapping the weather icon triggers an immediate background refresh
+    val refreshIntent = Intent(context, WidgetSystemEventsReceiver::class.java).apply {
+        action = WidgetSystemEventsReceiver.ACTION_REFRESH_WIDGET
+    }
+    val refreshPendingIntent = PendingIntent.getBroadcast(
+        context,
+        if (includeDaily) 205 else 206,
+        refreshIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    views.setOnClickPendingIntent(R.id.widget_icon, refreshPendingIntent)
 
     // Clock visibility & dynamic text sizing
     views.setViewVisibility(R.id.widget_clock, if (showClock) View.VISIBLE else View.GONE)

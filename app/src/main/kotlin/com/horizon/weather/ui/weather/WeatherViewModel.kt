@@ -308,6 +308,20 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         refreshLiveWeather()
     }
 
+    fun refreshIfStale() {
+        if (!WeatherPreferences.isSnapshotStale(getApplication())) return
+        val state = _uiState.value
+        if (state.isLoading || state.isDemoMode) return
+        if (state.locationMode == LocationMode.AUTOMATIC) {
+            val hasPerm =
+                ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            locateByGps(hasPermission = hasPerm)
+        } else {
+            refreshLiveWeather()
+        }
+    }
+
     fun refreshLiveWeather() {
         val state = _uiState.value
         val location = state.savedLocations.getOrNull(state.selectedLocationIndex) ?: return

@@ -172,7 +172,7 @@ private fun WeatherCondition.toExtraIconRes(): Int = when (this) {
     WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
     WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
-    WeatherCondition.RAINY -> R.drawable.ic_wx_rain
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
     WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
     WeatherCondition.SNOWY -> R.drawable.ic_wx_snow
     WeatherCondition.FOGGY -> R.drawable.ic_wx_fog

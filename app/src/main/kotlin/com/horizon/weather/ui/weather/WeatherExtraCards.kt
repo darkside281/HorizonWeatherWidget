@@ -1051,7 +1051,9 @@ fun OutdoorActivityCard(
     palette: WeatherPalette,
     modifier: Modifier = Modifier,
 ) {
-    val isWet = snapshot.condition == WeatherCondition.RAINY ||
+    val isWet = snapshot.condition == WeatherCondition.DRIZZLE ||
+        snapshot.condition == WeatherCondition.LIGHT_RAIN ||
+        snapshot.condition == WeatherCondition.RAINY ||
         snapshot.condition == WeatherCondition.THUNDERSTORM ||
         snapshot.condition == WeatherCondition.SNOWY
     val isClearSky = snapshot.condition == WeatherCondition.SUNNY ||

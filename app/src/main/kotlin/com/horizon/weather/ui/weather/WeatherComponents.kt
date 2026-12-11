@@ -954,6 +954,17 @@ fun WeatherGlyph(
             WeatherCondition.MOSTLY_CLOUDY -> {
                 drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.56f), Color.White)
             }
+            WeatherCondition.DRIZZLE -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color(0xFFE8F2FA))
+                drawCircle(Color(0xFF9BE2FF), w * 0.048f, Offset(w * 0.34f, h * 0.74f))
+                drawCircle(Color(0xFF9BE2FF), w * 0.048f, Offset(w * 0.50f, h * 0.80f))
+                drawCircle(Color(0xFF9BE2FF), w * 0.048f, Offset(w * 0.66f, h * 0.74f))
+            }
+            WeatherCondition.LIGHT_RAIN -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color.White)
+                drawLine(Color(0xFF8CE2FF), Offset(w * 0.40f, h * 0.70f), Offset(w * 0.35f, h * 0.83f), w * 0.07f, StrokeCap.Round)
+                drawLine(Color(0xFF8CE2FF), Offset(w * 0.62f, h * 0.70f), Offset(w * 0.57f, h * 0.83f), w * 0.07f, StrokeCap.Round)
+            }
             WeatherCondition.RAINY -> {
                 drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color.White)
                 drawLine(Color(0xFF7CE8FF), Offset(w * 0.36f, h * 0.70f), Offset(w * 0.30f, h * 0.86f), w * 0.08f, StrokeCap.Round)

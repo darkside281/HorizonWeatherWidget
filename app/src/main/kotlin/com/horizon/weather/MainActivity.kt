@@ -6,14 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.glance.appwidget.updateAll
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.viewModels
 import com.horizon.weather.ui.theme.HorizonWeatherTheme
 import com.horizon.weather.ui.weather.WeatherScreen
 import com.horizon.weather.ui.weather.WeatherViewModel
 import com.horizon.weather.widget.WidgetRefreshScheduler
 
 class MainActivity : ComponentActivity() {
+    private val weatherViewModel: WeatherViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -26,9 +27,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             HorizonWeatherTheme {
-                val weatherViewModel: WeatherViewModel = viewModel()
                 WeatherScreen(viewModel = weatherViewModel)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        weatherViewModel.refreshIfStale()
     }
 }

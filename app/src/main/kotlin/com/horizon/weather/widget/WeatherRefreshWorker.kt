@@ -7,7 +7,10 @@ import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -15,6 +18,7 @@ import com.horizon.weather.data.DeviceLocationProvider
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.OpenMeteoRepository
 import com.horizon.weather.data.WeatherPreferences
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
 class WeatherRefreshWorker(
@@ -27,28 +31,50 @@ class WeatherRefreshWorker(
         val pinnedWidgetLoc = WeatherPreferences.loadWidgetLocation(applicationContext)
         val savedLocations = WeatherPreferences.loadLocations(applicationContext)
         val currentSnap = WeatherPreferences.loadSnapshotOrNull(applicationContext)
+        val locationMode = WeatherPreferences.loadLocationMode(applicationContext)
 
         val hasLocationPermission =
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-        // 1. Refresh current app location (or auto-detect if Automatic mode & no saved locations)
-        val appTarget = savedLocations.firstOrNull { loc ->
-            currentSnap != null &&
-                loc.name.equals(currentSnap.locationName, ignoreCase = true) &&
-                loc.region.equals(currentSnap.region, ignoreCase = true)
-        } ?: savedLocations.firstOrNull { loc ->
-            currentSnap != null && loc.name.equals(currentSnap.locationName, ignoreCase = true)
-        } ?: savedLocations.firstOrNull()
-            ?: if (WeatherPreferences.loadLocationMode(applicationContext) == LocationMode.AUTOMATIC) {
+        // 1. In Automatic mode, try refreshing live device location first so widgets follow your current town
+        val liveDetected = if (locationMode == LocationMode.AUTOMATIC && hasLocationPermission) {
+            withTimeoutOrNull(8000L) {
                 runCatching {
-                    DeviceLocationProvider(applicationContext).getCurrentLocation(hasLocationPermission = hasLocationPermission)
-                }.getOrNull()?.also { resolved ->
-                    WeatherPreferences.saveLocations(applicationContext, listOf(resolved))
-                }
-            } else {
-                null
+                    DeviceLocationProvider(applicationContext).getCurrentLocation(hasLocationPermission = true)
+                }.getOrNull()
             }
+        } else {
+            null
+        }
+
+        val appTarget = if (liveDetected != null) {
+            val existingIdx = savedLocations.indexOfFirst {
+                it.name.equals(liveDetected.name, ignoreCase = true) &&
+                    it.region.equals(liveDetected.region, ignoreCase = true)
+            }
+            if (existingIdx < 0) {
+                WeatherPreferences.saveLocations(applicationContext, savedLocations + liveDetected)
+            }
+            liveDetected
+        } else {
+            savedLocations.firstOrNull { loc ->
+                currentSnap != null &&
+                    loc.name.equals(currentSnap.locationName, ignoreCase = true) &&
+                    loc.region.equals(currentSnap.region, ignoreCase = true)
+            } ?: savedLocations.firstOrNull { loc ->
+                currentSnap != null && loc.name.equals(currentSnap.locationName, ignoreCase = true)
+            } ?: savedLocations.firstOrNull()
+                ?: if (locationMode == LocationMode.AUTOMATIC) {
+                    runCatching {
+                        DeviceLocationProvider(applicationContext).getCurrentLocation(hasLocationPermission = hasLocationPermission)
+                    }.getOrNull()?.also { resolved ->
+                        WeatherPreferences.saveLocations(applicationContext, listOf(resolved))
+                    }
+                } else {
+                    null
+                }
+        }
 
         var anyFetchFailed = false
         var refreshedAppSnap = currentSnap
@@ -80,6 +106,8 @@ class WeatherRefreshWorker(
                         anyFetchFailed = true
                     }
             }
+        } else if (refreshedAppSnap != null) {
+            WeatherPreferences.saveWidgetSnapshot(applicationContext, refreshedAppSnap)
         }
 
         // 3. Recompose / update all placed Horizon widgets & send optional alert notifications
@@ -96,6 +124,7 @@ class WeatherRefreshWorker(
 
 object WidgetRefreshScheduler {
     private const val UNIQUE_WORK_NAME = "horizon_weather_auto_refresh"
+    private const val UNIQUE_IMMEDIATE_WORK_NAME = "horizon_weather_immediate_refresh"
 
     fun schedule(
         context: Context,
@@ -117,6 +146,22 @@ object WidgetRefreshScheduler {
         wm.enqueueUniquePeriodicWork(
             UNIQUE_WORK_NAME,
             policy,
+            request,
+        )
+    }
+
+    fun enqueueImmediateRefresh(context: Context, force: Boolean = false) {
+        if (!force && !WeatherPreferences.isSnapshotStale(context)) return
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+        val request = OneTimeWorkRequestBuilder<WeatherRefreshWorker>()
+            .setConstraints(constraints)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            UNIQUE_IMMEDIATE_WORK_NAME,
+            if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request,
         )
     }

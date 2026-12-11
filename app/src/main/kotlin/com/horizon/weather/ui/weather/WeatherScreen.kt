@@ -636,6 +636,22 @@ fun WeatherScreenContent(
                 val liveHasRain = snapshot.minutelyRain.any { it.precipMm >= 0.05f }
                 when {
                     liveHasRain -> snapshot.minutelyRain
+                    state.animationOverride == WeatherCondition.DRIZZLE -> listOf(
+                        MinutelyRainPoint("Now", 0.1f),
+                        MinutelyRainPoint("+15m", 0.2f),
+                        MinutelyRainPoint("+30m", 0.2f),
+                        MinutelyRainPoint("+45m", 0.1f),
+                        MinutelyRainPoint("+60m", 0.1f),
+                        MinutelyRainPoint("+75m", 0.0f),
+                    )
+                    state.animationOverride == WeatherCondition.LIGHT_RAIN -> listOf(
+                        MinutelyRainPoint("Now", 0.2f),
+                        MinutelyRainPoint("+15m", 0.5f),
+                        MinutelyRainPoint("+30m", 0.7f),
+                        MinutelyRainPoint("+45m", 0.4f),
+                        MinutelyRainPoint("+60m", 0.2f),
+                        MinutelyRainPoint("+75m", 0.0f),
+                    )
                     state.animationOverride == WeatherCondition.RAINY -> listOf(
                         MinutelyRainPoint("Now", 0.0f),
                         MinutelyRainPoint("+15m", 0.4f),

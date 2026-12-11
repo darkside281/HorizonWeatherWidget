@@ -410,7 +410,9 @@ class OpenMeteoRepository {
         }
         2, 3 -> if (!isDay && code == 2) WeatherCondition.CLEAR_NIGHT else WeatherCondition.MOSTLY_CLOUDY
         45, 48 -> WeatherCondition.FOGGY
-        51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> WeatherCondition.RAINY
+        51, 53, 55, 56, 57 -> WeatherCondition.DRIZZLE
+        61, 66, 80 -> WeatherCondition.LIGHT_RAIN
+        63, 65, 67, 81, 82 -> WeatherCondition.RAINY
         71, 73, 75, 77, 85, 86 -> WeatherCondition.SNOWY
         95, 96, 99 -> WeatherCondition.THUNDERSTORM
         else -> WeatherCondition.MOSTLY_CLOUDY

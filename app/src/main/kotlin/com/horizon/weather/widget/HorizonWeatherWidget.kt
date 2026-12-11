@@ -224,7 +224,7 @@ private fun WeatherCondition.toWidgetBackgroundRes(): Int = when (this) {
     WeatherCondition.MOSTLY_CLOUDY -> R.drawable.widget_bg_cloudy
     WeatherCondition.SUNNY -> R.drawable.widget_bg_sunny
     WeatherCondition.GOLDEN_HOUR -> R.drawable.widget_bg_sunset
-    WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
     WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
     WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
     WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy

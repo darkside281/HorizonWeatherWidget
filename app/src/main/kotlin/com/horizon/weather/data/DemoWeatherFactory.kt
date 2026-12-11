@@ -188,6 +188,22 @@ object DemoWeatherFactory {
             updatedLabel = "Demo scene",
         )
 
+        WeatherCondition.DRIZZLE -> snapshotFor(WeatherCondition.RAINY).copy(
+            condition = WeatherCondition.DRIZZLE,
+            headline = "Fine Drizzle. High 14°C, low 9°C.",
+            humidity = 88,
+            windKmh = 11,
+            windGustsKmh = 18,
+            visibilityKm = 7,
+        )
+        WeatherCondition.LIGHT_RAIN -> snapshotFor(WeatherCondition.RAINY).copy(
+            condition = WeatherCondition.LIGHT_RAIN,
+            headline = "Light Rain Showers. High 15°C, low 10°C.",
+            humidity = 84,
+            windKmh = 16,
+            windGustsKmh = 26,
+            visibilityKm = 9,
+        )
         WeatherCondition.RAINY -> WeatherSnapshot(
             locationName = "London",
             region = "United Kingdom",

@@ -35,6 +35,7 @@ object WeatherPreferences {
     private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
     private const val KEY_LAST_NOTIF_KEY = "last_alert_notif_key"
     private const val KEY_LAST_NOTIF_TIME = "last_alert_notif_time"
+    private const val KEY_LAST_REFRESH_MS = "last_refresh_timestamp_ms"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -43,8 +44,15 @@ object WeatherPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_LAST_SNAPSHOT, json.encodeToString(snapshot))
+            .putLong(KEY_LAST_REFRESH_MS, System.currentTimeMillis())
             .commit()
         HorizonWeatherContentProvider.notifyUpdated(context)
+    }
+
+    fun isSnapshotStale(context: Context, maxAgeMs: Long = 15 * 60_000L): Boolean {
+        val last = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_REFRESH_MS, 0L)
+        return last <= 0L || (System.currentTimeMillis() - last) >= maxAgeMs
     }
 
     fun loadSnapshotOrNull(context: Context): WeatherSnapshot? {
