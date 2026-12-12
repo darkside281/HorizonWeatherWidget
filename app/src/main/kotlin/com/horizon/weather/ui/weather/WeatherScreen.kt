@@ -710,6 +710,11 @@ fun WeatherScreenContent(
                             windUnit = state.windUnit,
                             palette = palette,
                         )
+                        WindForecastCard(
+                            snapshot = snapshot,
+                            windUnit = state.windUnit,
+                            palette = palette,
+                        )
                         PrecipitationCard(
                             snapshot = snapshot,
                             palette = palette,
@@ -729,11 +734,6 @@ fun WeatherScreenContent(
                             unit = state.unit,
                             windUnit = state.windUnit,
                             onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
-                        )
-                        WindForecastCard(
-                            snapshot = snapshot,
-                            windUnit = state.windUnit,
-                            palette = palette,
                         )
                         InteractiveRadarCard(
                             snapshot = snapshot,
