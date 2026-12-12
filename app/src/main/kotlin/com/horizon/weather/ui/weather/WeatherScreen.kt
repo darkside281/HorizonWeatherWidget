@@ -1852,52 +1852,7 @@ private fun AboutHorizonDialog(
                     }
                     is UpdateCheckResult.UpdateAvailable -> {
                         Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0x2E38BDF8),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Update available: ${res.latestVersion}",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                if (res.notes.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = res.notes,
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        fontSize = 11.sp,
-                                        lineHeight = 15.sp,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color(0xFF38BDF8),
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent(Intent.ACTION_VIEW, Uri.parse(res.downloadUrl))
-                                                )
-                                            }
-                                        },
-                                ) {
-                                    Text(
-                                        text = "Download Update",
-                                        color = Color(0xFF07182E),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                    )
-                                }
-                            }
-                        }
+                        InAppUpdateActionCard(update = res)
                     }
                     null -> Unit
                 }

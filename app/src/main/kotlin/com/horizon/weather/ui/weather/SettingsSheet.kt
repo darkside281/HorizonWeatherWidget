@@ -34,17 +34,22 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +69,7 @@ import com.horizon.weather.R
 import com.horizon.weather.data.GitHubUpdateChecker
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.UpdateCheckResult
+import com.horizon.weather.data.UpdateDownloadState
 import com.horizon.weather.model.HolidayCategory
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.TempUnit
@@ -704,34 +710,8 @@ private fun AboutSettingsTab() {
                 )
             }
             is UpdateCheckResult.UpdateAvailable -> {
-                val ver = res.latestVersion.removePrefix("v").removePrefix("V")
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Update available: v$ver",
-                    color = Color(0xFFFFE082),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.14f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.downloadUrl))) }
-                        },
-                ) {
-                    Text(
-                        text = "Download v$ver APK",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 9.dp),
-                    )
-                }
+                InAppUpdateActionCard(update = res)
             }
             is UpdateCheckResult.Error -> {
                 Text(
@@ -929,6 +909,303 @@ private fun SettingsSelectRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(text = subtitle, color = Color.White.copy(alpha = 0.60f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun InAppUpdateActionCard(
+    update: UpdateCheckResult.UpdateAvailable,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val cleanVersion = update.latestVersion.removePrefix("v").removePrefix("V")
+    var downloadState by remember(update.downloadUrl) {
+        mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
+    }
+
+    fun startOrPromptInstall(apkFile: java.io.File) {
+        if (GitHubUpdateChecker.canInstallPackages(context)) {
+            downloadState = UpdateDownloadState.ReadyToInstall(apkFile)
+            val launched = GitHubUpdateChecker.launchApkInstaller(context, apkFile)
+            if (!launched) {
+                downloadState = UpdateDownloadState.Error("Couldn't open the Android installer.")
+            }
+        } else {
+            downloadState = UpdateDownloadState.NeedsInstallPermission(apkFile)
+        }
+    }
+
+    fun startDownload() {
+        if (!update.isApk) {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+            }
+            return
+        }
+        downloadState = UpdateDownloadState.Downloading(
+            progress = -1f,
+            downloadedBytes = 0L,
+            totalBytes = update.sizeBytes,
+        )
+        scope.launch {
+            val result = GitHubUpdateChecker.downloadApk(
+                context = context,
+                downloadUrl = update.downloadUrl,
+                versionTag = "v$cleanVersion",
+                expectedSizeBytes = update.sizeBytes,
+            ) { progress, downloaded, total ->
+                downloadState = UpdateDownloadState.Downloading(progress, downloaded, total)
+            }
+            result.onSuccess { apkFile ->
+                startOrPromptInstall(apkFile)
+            }.onFailure { err ->
+                downloadState = UpdateDownloadState.Error(
+                    err.localizedMessage ?: "Download failed. Please try again."
+                )
+            }
+        }
+    }
+
+    // If the user just enabled "Allow from this source" and returned, auto-open the installer
+    DisposableEffect(lifecycleOwner, downloadState) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val current = downloadState
+                if (current is UpdateDownloadState.NeedsInstallPermission &&
+                    current.apkFile.exists() &&
+                    GitHubUpdateChecker.canInstallPackages(context)
+                ) {
+                    startOrPromptInstall(current.apkFile)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val cleanNotes = remember(update.notes) {
+        update.notes
+            .replace(Regex("(?m)^#{1,6}\\s*"), "")
+            .replace("**", "")
+            .trim()
+    }
+    val sizeLabel = remember(update.sizeBytes) {
+        GitHubUpdateChecker.formatBytes(update.sizeBytes)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x2638BDF8),
+        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Update available: v$cleanVersion",
+                    color = Color(0xFFFFE082),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (sizeLabel.isNotEmpty()) {
+                    Text(
+                        text = sizeLabel,
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+
+            if (cleanNotes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = cleanNotes,
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            when (val state = downloadState) {
+                is UpdateDownloadState.Idle -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF39C4F0),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { startDownload() },
+                    ) {
+                        Text(
+                            text = if (update.isApk) "Download & Install v$cleanVersion" else "Open Release Page",
+                            color = Color(0xFF07182E),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+
+                is UpdateDownloadState.Downloading -> {
+                    val pct = if (state.progress >= 0f) "${(state.progress * 100).toInt()}%" else ""
+                    val dlStr = GitHubUpdateChecker.formatBytes(state.downloadedBytes)
+                    val totStr = GitHubUpdateChecker.formatBytes(state.totalBytes)
+                    val detail = when {
+                        pct.isNotEmpty() && totStr.isNotEmpty() -> "Downloading v$cleanVersion… $pct ($dlStr / $totStr)"
+                        dlStr.isNotEmpty() -> "Downloading v$cleanVersion… $dlStr"
+                        else -> "Starting download…"
+                    }
+                    Text(
+                        text = detail,
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (state.progress >= 0f) {
+                        LinearProgressIndicator(
+                            progress = { state.progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = Color(0xFF39C4F0),
+                            trackColor = Color.White.copy(alpha = 0.16f),
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = Color(0xFF39C4F0),
+                            trackColor = Color.White.copy(alpha = 0.16f),
+                        )
+                    }
+                }
+
+                is UpdateDownloadState.NeedsInstallPermission -> {
+                    Text(
+                        text = "One-time step: allow Horizon Weather to install updates in Android Settings, then come back here — the installer will open automatically.",
+                        color = Color(0xFFFFE082),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFFD54F),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                GitHubUpdateChecker.openInstallPermissionSettings(context)
+                            },
+                    ) {
+                        Text(
+                            text = "Allow Updates in Settings",
+                            color = Color(0xFF07182E),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+
+                is UpdateDownloadState.ReadyToInstall -> {
+                    Text(
+                        text = "Download complete! Tap below if Android's update prompt didn't open.",
+                        color = Color(0xFF69F0AE),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF69F0AE),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { startOrPromptInstall(state.apkFile) },
+                    ) {
+                        Text(
+                            text = "Install v$cleanVersion Now",
+                            color = Color(0xFF07182E),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+
+                is UpdateDownloadState.Error -> {
+                    Text(
+                        text = state.message,
+                        color = Color(0xFFFF8A80),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF39C4F0),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { startDownload() },
+                        ) {
+                            Text(
+                                text = "Retry",
+                                color = Color(0xFF07182E),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 9.dp),
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl))
+                                        )
+                                    }
+                                },
+                        ) {
+                            Text(
+                                text = "Open in Browser",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 9.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
