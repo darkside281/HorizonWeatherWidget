@@ -9,11 +9,15 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalTime
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -103,6 +107,20 @@ fun IllustratedLandscapeCanvas(
         val raw = if (hFloat >= 18f) (hFloat - 18f) / 12f else (hFloat + 6f) / 12f
         raw.coerceIn(0.10f, 0.90f)
     }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isAppResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isAppResumed = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isAppResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val infinite = rememberInfiniteTransition(label = "weatherScene")
     val driftState = infinite.animateFloat(
         initialValue = 0f,
@@ -154,11 +172,11 @@ fun IllustratedLandscapeCanvas(
         val p = scrollProgressProvider().coerceIn(0f, 1f)
         // Skip reading animation states & GPU work when covered by the scroll backdrop
         if (p >= 0.99f) return@Canvas
-        val drift = driftState.value
-        val particlePhase = particlePhaseState.value
-        val smokePhase = smokePhaseState.value
-        val twinkle = twinkleState.value
-        val stormClock = stormClockState.value
+        val drift = if (isAppResumed) driftState.value else 0.25f
+        val particlePhase = if (isAppResumed) particlePhaseState.value else 0f
+        val smokePhase = if (isAppResumed) smokePhaseState.value else 0f
+        val twinkle = if (isAppResumed) twinkleState.value else 0.5f
+        val stormClock = if (isAppResumed) stormClockState.value else 0f
         val w = size.width
         val h = size.height
         val effectiveNight = !isDay || condition == WeatherCondition.CLEAR_NIGHT
@@ -1223,18 +1241,22 @@ private fun DrawScope.drawDrizzleMist(
         return (v - floor(v)).toFloat()
     }
 
-    // Soft translucent misty veil over the valley
+    // Soft translucent misty veil over the valley (explicit startY/endY so there is never a hard edge)
     val mistColor = if (isNight) Color(0xFF8AA8C7) else Color(0xFFE4F0FA)
     val driftOffset = (drift * width * 0.35f) % (width * 0.7f)
+    val mistTop = height * 0.35f
+    val mistBottom = height * 0.90f
     drawRect(
         brush = Brush.verticalGradient(
             0.0f to Color.Transparent,
-            0.55f to mistColor.copy(alpha = if (isNight) 0.06f else 0.11f),
-            0.85f to mistColor.copy(alpha = if (isNight) 0.10f else 0.16f),
+            0.45f to mistColor.copy(alpha = if (isNight) 0.05f else 0.09f),
+            0.78f to mistColor.copy(alpha = if (isNight) 0.08f else 0.13f),
             1.0f to Color.Transparent,
+            startY = mistTop,
+            endY = mistBottom,
         ),
-        topLeft = Offset(0f, height * 0.35f),
-        size = Size(width, height * 0.55f),
+        topLeft = Offset(0f, mistTop),
+        size = Size(width, mistBottom - mistTop),
     )
 
     // Fine, gentle misty drizzle micro-streaks & droplets

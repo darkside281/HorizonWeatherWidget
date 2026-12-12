@@ -168,9 +168,9 @@ private fun launchAppPendingIntent(context: Context, requestCode: Int): PendingI
     )
 }
 
-private fun WeatherCondition.toExtraIconRes(): Int = when (this) {
-    WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
-    WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
+private fun WeatherCondition.toExtraIconRes(isDay: Boolean = true): Int = when (this) {
+    WeatherCondition.SUNNY -> if (isDay) R.drawable.ic_wx_sunny else R.drawable.ic_wx_night
+    WeatherCondition.MOSTLY_CLOUDY -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
     WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
     WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
@@ -189,7 +189,7 @@ private fun buildMaterialPebbleViews(context: Context, minHeightDp: Int = 110): 
     views.setOnClickPendingIntent(R.id.pebble_root, launchAppPendingIntent(context, 107))
     views.setTextViewText(R.id.pebble_temp, "${snapshot.tempC.formatTemp(unit)}°")
     views.setTextViewTextSize(R.id.pebble_temp, TypedValue.COMPLEX_UNIT_SP, baseTempSp * scale)
-    views.setImageViewResource(R.id.pebble_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.pebble_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
     return views
 }
 
@@ -204,7 +204,7 @@ private fun buildFrostedDashboardViews(context: Context): RemoteViews {
     views.setOnClickPendingIntent(R.id.frosted_root, launchAppPendingIntent(context, 108))
     views.setViewVisibility(R.id.frosted_clock, if (showClock) View.VISIBLE else View.GONE)
 
-    views.setImageViewResource(R.id.frosted_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.frosted_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
     views.setTextViewText(
         R.id.frosted_condition_temp,
         "${snapshot.condition.shortLabel} ${snapshot.tempC.formatTemp(unit)}${unit.symbol}",
@@ -268,7 +268,7 @@ private fun buildProCompassViews(context: Context): RemoteViews {
     views.setViewVisibility(R.id.pro_clock, if (showClock) View.VISIBLE else View.GONE)
 
     views.setTextViewText(R.id.pro_temp, "${snapshot.tempC.formatTemp(unit)}${unit.symbol}")
-    views.setImageViewResource(R.id.pro_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.pro_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
     views.setTextViewText(R.id.pro_condition, snapshot.condition.shortLabel)
     views.setTextViewText(R.id.pro_feels, "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°")
     views.setTextViewText(
@@ -327,7 +327,7 @@ private fun buildClassicSlateViews(context: Context): RemoteViews {
         "${snapshot.condition.shortLabel} ${snapshot.lowC.formatTemp(unit)}°/${snapshot.highC.formatTemp(unit)}°",
     )
     views.setTextViewText(R.id.slate_wind, "Wind: ${snapshot.windCompass}, ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}")
-    views.setImageViewResource(R.id.slate_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.slate_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
 
     views.setTextViewTextSize(R.id.slate_location, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
     views.setTextViewTextSize(R.id.slate_temp, TypedValue.COMPLEX_UNIT_SP, 26f * scale)
@@ -442,7 +442,7 @@ private fun buildTabletTransparentViews(context: Context): RemoteViews {
 
     views.setTextViewText(R.id.tab_trans_location, "➤ ${snapshot.locationName}")
     views.setTextViewText(R.id.tab_trans_date_cond, "$shortDate  •  ${snapshot.condition.label}")
-    views.setImageViewResource(R.id.tab_trans_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.tab_trans_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
     views.setTextViewText(R.id.tab_trans_temp, "${snapshot.tempC.formatTemp(unit)}°")
     views.setTextViewText(
         R.id.tab_trans_details,
@@ -490,7 +490,7 @@ private fun buildTabletGlassViews(context: Context): RemoteViews {
     views.setOnClickPendingIntent(R.id.tab_glass_root, launchAppPendingIntent(context, 112))
     views.setViewVisibility(R.id.tab_glass_clock, if (showClock) View.VISIBLE else View.GONE)
 
-    views.setImageViewResource(R.id.tab_glass_icon, snapshot.condition.toExtraIconRes())
+    views.setImageViewResource(R.id.tab_glass_icon, snapshot.condition.toExtraIconRes(isDay = snapshot.isDay))
     views.setTextViewText(
         R.id.tab_glass_temp_cond,
         "${snapshot.tempC.formatTemp(unit)}${unit.symbol}  ${snapshot.condition.label}",

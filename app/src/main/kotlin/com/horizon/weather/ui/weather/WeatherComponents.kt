@@ -64,7 +64,11 @@ import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
 import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
+import com.horizon.weather.model.formatVisibility
 import com.horizon.weather.model.formatWind
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -94,29 +98,31 @@ fun HourlyForecastCard(
     val itemWidth = 64.dp
     val hourly = snapshot.hourly.take(18)
     var selectedIdx by remember(snapshot.locationName) { mutableStateOf<Int?>(null) }
-    val smartTip = remember(snapshot) { buildSmartWeatherTip(snapshot) }
+    val summaryText = remember(snapshot, unit) { buildForecastSummary(snapshot, unit) }
 
     GlassWeatherCard(palette = palette, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
             Text(
-                text = snapshot.headline,
+                text = summaryText,
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = 15.5.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.Medium,
             )
-            Text(
-                text = smartTip,
-                color = Color(0xFFB3E5FC).copy(alpha = 0.88f),
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 3.dp),
-            )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.14f)),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
             val scrollState = rememberScrollState()
             Box(modifier = Modifier.horizontalScroll(scrollState)) {
                 Column {
-                    // Row 1: Time + Weather icon + Temp / Sunset (tap any hour to inspect)
+                    // Row 1: Time + Weather icon + Rain % (or Sunset label)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         hourly.forEachIndexed { idx, point ->
                             val isSelected = selectedIdx == idx
@@ -126,7 +132,7 @@ fun HourlyForecastCard(
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable { selectedIdx = if (isSelected) null else idx }
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
@@ -142,50 +148,70 @@ fun HourlyForecastCard(
                                     isSunset = point.isSunset,
                                     size = 26.dp,
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = if (point.isSunset) "Sunset" else "${point.tempC.formatTemp(unit)}°",
-                                    color = Color.White,
-                                    fontSize = if (point.isSunset) 13.sp else 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                                Spacer(modifier = Modifier.height(7.dp))
+                                if (point.isSunset) {
+                                    Text(
+                                        text = "Sunset",
+                                        color = Color(0xFFFFAB91),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                } else {
+                                    val rainColor = when {
+                                        point.precipChance >= 55 -> Color(0xFF4FC3F7)
+                                        point.precipChance >= 25 -> Color(0xFF81D4FA)
+                                        else -> Color.White.copy(alpha = 0.68f)
+                                    }
+                                    Box(
+                                        modifier = if (point.precipChance >= 55) {
+                                            Modifier
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF4FC3F7).copy(alpha = 0.22f))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ) {
+                                        Text(
+                                            text = "☂ ${point.precipChance}%",
+                                            color = rainColor,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (point.precipChance >= 25) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Row 2: Smooth Bezier temperature curve
+                    // Row 2: Smooth Bezier temperature curve (warm gold-to-white gradient)
                     val totalWidth = itemWidth * hourly.size
                     TemperatureCurveCanvas(
                         points = hourly,
                         curveColor = palette.curveColor,
                         modifier = Modifier
                             .width(totalWidth)
-                            .height(42.dp),
+                            .height(34.dp),
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    // Row 3: Precipitation probability
+                    // Row 3: Crisp temperature values right under each dot
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         hourly.forEach { point ->
-                            Row(
+                            Box(
                                 modifier = Modifier.width(itemWidth),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WaterDrop,
-                                    contentDescription = null,
-                                    tint = Color(0xFFB3E5FC).copy(alpha = 0.85f),
-                                    modifier = Modifier.size(11.dp),
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
                                 Text(
-                                    text = "${point.precipChance}%",
-                                    color = Color.White.copy(alpha = 0.82f),
-                                    fontSize = 11.sp,
+                                    text = if (point.isSunset) "" else "${point.tempC.formatTemp(unit)}°",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }
@@ -202,8 +228,8 @@ fun HourlyForecastCard(
                             .fillMaxWidth()
                             .padding(top = 10.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black.copy(alpha = 0.22f))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -211,12 +237,19 @@ fun HourlyForecastCard(
                             text = "${inspected.timeLabel}  •  ${inspected.condition.label}",
                             color = Color.White,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                         )
+                        val rainLabel = when {
+                            inspected.precipMm >= 2.5f -> "Heavy rain"
+                            inspected.precipMm >= 0.8f -> "Steady rain"
+                            inspected.precipMm >= 0.1f -> "Light rain"
+                            else -> "rain"
+                        }
                         Text(
-                            text = "${inspected.tempC.formatTemp(unit)}°  •  ${inspected.precipChance}% (${String.format(Locale.getDefault(), "%.1f", inspected.precipMm)} mm)",
-                            color = Color(0xFFB3E5FC),
-                            fontSize = 11.sp,
+                            text = "Temp ${inspected.tempC.formatTemp(unit)}°  •  ${inspected.precipChance}% $rainLabel",
+                            color = Color(0xFF81D4FA),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -254,28 +287,54 @@ fun HourlyForecastCard(
     }
 }
 
-private fun buildSmartWeatherTip(snapshot: WeatherSnapshot): String {
+private fun buildForecastSummary(snapshot: WeatherSnapshot, unit: TempUnit): String {
+    val high = snapshot.highC.formatTemp(unit)
+    val low = snapshot.lowC.formatTemp(unit)
     val next12 = snapshot.hourly.take(12)
     val firstRain = next12.firstOrNull { !it.isSunset && (it.precipChance >= 55 || it.precipMm >= 0.4f) }
-    return when {
-        snapshot.alert != null -> snapshot.alert.title
-        snapshot.condition == WeatherCondition.THUNDERSTORM -> "Stormy conditions — best to stay indoors"
-        snapshot.condition == WeatherCondition.SNOWY -> "Snowy & cold — dress warmly in layers"
-        firstRain != null && firstRain.timeLabel == "Now" -> "Rain right now — grab an umbrella"
-        firstRain != null -> "Umbrella handy around ${firstRain.timeLabel} (${firstRain.precipChance}% rain)"
-        snapshot.windGustsKmh >= 42 -> "Breezy gusts today — light windproof jacket helps"
-        snapshot.feelsLikeC <= 4 -> "Chilly air (feels ${snapshot.feelsLikeC}°C) — wear a warm coat"
-        snapshot.uvIndex >= 6f -> "High UV right now — sunglasses & SPF recommended"
-        else -> "Dry & calm outlook for the next 12 hours"
+
+    val lead = when {
+        snapshot.alert != null -> "${snapshot.alert.title}."
+        snapshot.condition == WeatherCondition.THUNDERSTORM -> "Thunderstorms expected."
+        snapshot.condition == WeatherCondition.SNOWY -> "Snow flurries expected."
+        firstRain != null && firstRain.timeLabel == "Now" -> "${snapshot.condition.label} right now."
+        firstRain != null -> "${snapshot.condition.label}, with rain likely around ${firstRain.timeLabel}."
+        snapshot.windGustsKmh >= 42 -> "${snapshot.condition.label} and breezy."
+        else -> "${snapshot.condition.label}."
     }
+    return "$lead Today's high $high${unit.symbol}, low $low${unit.symbol}."
 }
 
 @Composable
 fun Hourly48ForecastDialog(
     snapshot: WeatherSnapshot,
     unit: TempUnit,
+    windUnit: WindUnit = WindUnit.KMH,
+    initialDayIndex: Int = 0,
     onDismiss: () -> Unit,
 ) {
+    val availableDays = remember(snapshot.hourly) {
+        val maxOff = snapshot.hourly.maxOfOrNull { it.dayOffset } ?: 1
+        (0..maxOff.coerceIn(1, 6)).toList()
+    }
+    val today = remember { LocalDate.now() }
+    val dayTabFmt = remember { DateTimeFormatter.ofPattern("EEE d", Locale.US) }
+    var selectedDay by remember(initialDayIndex) { mutableStateOf(initialDayIndex.coerceIn(0, availableDays.last())) }
+    var expandedIdx by remember { mutableStateOf<Int?>(null) }
+    val filteredHours = remember(snapshot.hourly, selectedDay) {
+        val byDay = snapshot.hourly.filter { !it.isSunset && it.dayOffset == selectedDay }
+        if (byDay.isNotEmpty()) byDay else snapshot.hourly.filter { !it.isSunset }
+    }
+    val daySunrise = snapshot.daily.getOrNull(selectedDay)?.sunriseLabel?.ifBlank { snapshot.sunriseLabel } ?: snapshot.sunriseLabel
+    val daySunset = snapshot.daily.getOrNull(selectedDay)?.sunsetLabel?.ifBlank { snapshot.sunsetLabel } ?: snapshot.sunsetLabel
+    val firstLightLabel = remember(daySunrise) {
+        runCatching {
+            val fmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+            val sunrise = LocalTime.parse(daySunrise.trim().uppercase(Locale.US), fmt)
+            sunrise.minusMinutes(38).format(fmt).lowercase()
+        }.getOrNull()
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -283,7 +342,7 @@ fun Hourly48ForecastDialog(
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp),
+                .heightIn(max = 590.dp),
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -293,13 +352,13 @@ fun Hourly48ForecastDialog(
                 ) {
                     Column {
                         Text(
-                            text = "48-Hour Forecast",
+                            text = "Hourly Forecast",
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = snapshot.locationName,
+                            text = "${snapshot.locationName} • Tap any hour for details",
                             color = Color.White.copy(alpha = 0.68f),
                             fontSize = 12.sp,
                         )
@@ -313,60 +372,204 @@ fun Hourly48ForecastDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Scrollable multi-day tabs (TODAY | TOMORROW | MON 14 | TUE 15 | ...)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    availableDays.forEach { dayOff ->
+                        val active = selectedDay == dayOff
+                        val title = when (dayOff) {
+                            0 -> "TODAY"
+                            1 -> "TOMORROW"
+                            else -> today.plusDays(dayOff.toLong()).format(dayTabFmt).uppercase(Locale.US)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (active) Color(0xFF39C4F0) else Color.White.copy(alpha = 0.08f))
+                                .clickable {
+                                    selectedDay = dayOff
+                                    expandedIdx = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = title,
+                                color = if (active) Color(0xFF07182E) else Color.White.copy(alpha = 0.82f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    snapshot.hourly.forEach { point ->
-                        Row(
+                    filteredHours.forEachIndexed { idx, point ->
+                        val expanded = expandedIdx == idx
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = if (expanded) 0.12f else 0.06f))
+                                .clickable { expandedIdx = if (expanded) null else idx }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = point.timeLabel,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.width(52.dp),
+                                )
+                                WeatherGlyph(
+                                    condition = point.condition,
+                                    isSunset = point.isSunset,
+                                    size = 22.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "${point.tempC.formatTemp(unit)}°",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.width(42.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${point.windCompass} ${point.windKmh.formatWind(windUnit)}–${point.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = "☂ ${point.precipChance}% • ${point.condition.shortLabel}",
+                                        color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Text(
+                                    text = if (expanded) "▲" else "▼",
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    fontSize = 10.sp,
+                                )
+                            }
+
+                            AnimatedVisibility(visible = expanded) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(Color.White.copy(alpha = 0.12f)),
+                                    )
+                                    HourlyDetailPairRow(
+                                        "Rain", "${point.precipChance}% (${String.format(Locale.getDefault(), "%.1f", point.precipMm)} mm)",
+                                        "Humidity", "${point.humidity}%",
+                                    )
+                                    HourlyDetailPairRow(
+                                        "Feels Like", "${point.feelsLikeC.formatTemp(unit)}°",
+                                        "UV Index", String.format(Locale.US, "%.0f", point.uvIndex),
+                                    )
+                                    HourlyDetailPairRow(
+                                        "Visibility", "${point.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel}",
+                                        "Cloud cover", "${point.cloudCoverPct}%",
+                                    )
+                                    HourlyDetailPairRow(
+                                        "Wind avg", "${point.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                                        "Wind gusts", "${point.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                                    )
+                                    HourlyDetailPairRow(
+                                        "Dew Point", "${point.dewPointC.formatTemp(unit)}°",
+                                        "Air Pressure", when {
+                                            point.pressureHpa >= 1020 -> "High"
+                                            point.pressureHpa <= 1002 -> "Low"
+                                            else -> "Normal"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (firstLightLabel != null || daySunrise.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = point.timeLabel,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.width(56.dp),
-                            )
-                            WeatherGlyph(
-                                condition = point.condition,
-                                isSunset = point.isSunset,
-                                size = 22.dp,
-                            )
+                            Text("🌅", fontSize = 18.sp)
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = if (point.isSunset) "Sunset" else point.condition.shortLabel,
-                                color = Color.White.copy(alpha = 0.82f),
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${point.precipChance}% • ${String.format(Locale.getDefault(), "%.1f", point.precipMm)}mm",
-                                color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
-                                fontSize = 11.sp,
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "${point.tempC.formatTemp(unit)}°",
-                                color = Color.White,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(36.dp),
-                            )
+                            Column {
+                                if (firstLightLabel != null) {
+                                    Text(
+                                        text = "First light at $firstLightLabel",
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text(
+                                    text = "Sunrise at $daySunrise • Sunset at $daySunset",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HourlyDetailPairRow(
+    leftLabel: String,
+    leftValue: String,
+    rightLabel: String,
+    rightValue: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(leftLabel, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+            Text(leftValue, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(rightLabel, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+            Text(rightValue, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -406,21 +609,26 @@ private fun TemperatureCurveCanvas(
             }
         }
 
+        val curveBrush = Brush.horizontalGradient(
+            colors = listOf(Color(0xFFFFD54F), Color(0xFFFFE082), Color(0xFFE3F2FD)),
+        )
         // Subtle soft glow under the curve
         drawPath(
             path = path,
-            color = curveColor.copy(alpha = 0.25f),
-            style = Stroke(width = 8f, cap = StrokeCap.Round),
+            color = curveColor.copy(alpha = 0.22f),
+            style = Stroke(width = 7f, cap = StrokeCap.Round),
         )
         drawPath(
             path = path,
-            color = curveColor,
-            style = Stroke(width = 3.2f, cap = StrokeCap.Round),
+            brush = curveBrush,
+            style = Stroke(width = 2.8f, cap = StrokeCap.Round),
         )
 
-        coords.forEach { pt ->
-            drawCircle(color = Color.White, radius = 5.5f, center = pt)
-            drawCircle(color = curveColor, radius = 3.2f, center = pt)
+        coords.forEachIndexed { idx, pt ->
+            if (!points.getOrNull(idx)?.isSunset.let { it == true }) {
+                drawCircle(color = Color.White, radius = 4.6f, center = pt)
+                drawCircle(color = curveColor, radius = 2.4f, center = pt)
+            }
         }
     }
 }
@@ -520,6 +728,7 @@ fun DailyForecastCard(
     palette: WeatherPalette,
     unit: TempUnit,
     windUnit: WindUnit = WindUnit.KMH,
+    onOpenDayHourly: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val weekMin = daily.minOfOrNull { it.lowC } ?: 0
@@ -675,6 +884,26 @@ fun DailyForecastCard(
                                         text = "↑ ${day.sunriseLabel}  •  ↓ ${day.sunsetLabel}",
                                         color = Color.White.copy(alpha = 0.78f),
                                         fontSize = 11.sp,
+                                    )
+                                }
+                            }
+                            if (idx <= 6) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF39C4F0).copy(alpha = 0.16f))
+                                        .clickable { onOpenDayHourly(idx) }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "View hourly breakdown ›",
+                                        color = Color(0xFF81D4FA),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                             }

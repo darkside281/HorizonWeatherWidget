@@ -1,7 +1,10 @@
 package com.horizon.weather.ui.weather
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -480,6 +483,26 @@ private fun WidgetsSettingsTab(
         selectedMatch = { refreshIntervalMinutes == it },
         onSelect = onSelectRefreshInterval,
     )
+
+    val widgetCtx = LocalContext.current
+    val isBatteryUnrestricted = remember(widgetCtx) {
+        val pm = widgetCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        pm?.isIgnoringBatteryOptimizations(widgetCtx.packageName) ?: true
+    }
+    if (!isBatteryUnrestricted) {
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingsSelectRow(
+            title = "Allow Unrestricted Background",
+            subtitle = "Prevents Pixel Doze from pausing widget updates — tap to open Battery settings",
+            selected = false,
+            onClick = {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", widgetCtx.packageName, null)
+                }
+                runCatching { widgetCtx.startActivity(intent) }
+            },
+        )
+    }
 
     Spacer(modifier = Modifier.height(14.dp))
     SettingsSectionLabel("Widget Weather Location")

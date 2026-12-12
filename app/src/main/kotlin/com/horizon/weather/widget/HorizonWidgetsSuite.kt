@@ -57,6 +57,10 @@ import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WeatherSnapshot
 import com.horizon.weather.model.formatTemp
 import com.horizon.weather.model.formatWind
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -102,9 +106,9 @@ internal fun widgetScrimResFor(alpha: Float): Int = when {
     else -> android.R.color.transparent
 }
 
-private fun WeatherCondition.toIconRes(): Int = when (this) {
-    WeatherCondition.SUNNY -> R.drawable.ic_wx_sunny
-    WeatherCondition.MOSTLY_CLOUDY -> R.drawable.ic_wx_cloudy
+private fun WeatherCondition.toIconRes(isDay: Boolean = true): Int = when (this) {
+    WeatherCondition.SUNNY -> if (isDay) R.drawable.ic_wx_sunny else R.drawable.ic_wx_night
+    WeatherCondition.MOSTLY_CLOUDY -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
     WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
     WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
@@ -159,7 +163,7 @@ class MinimalPillWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             Image(
-                provider = ImageProvider(snapshot.condition.toIconRes()),
+                provider = ImageProvider(snapshot.condition.toIconRes(isDay = snapshot.isDay)),
                 contentDescription = snapshot.condition.label,
                 modifier = GlanceModifier.width((34f * scale).dp).height((34f * scale).dp),
             )
@@ -361,7 +365,7 @@ class TransparentForecastWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val views = buildTransparentRemoteViews(context, includeDaily = true)
         appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
-        WidgetRefreshScheduler.enqueueImmediateRefresh(context, force = false)
+        refreshWidgetIfStaleAsync(this, context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -394,7 +398,7 @@ class TransparentCompactWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val views = buildTransparentRemoteViews(context, includeDaily = false)
         appWidgetIds.forEach { id -> appWidgetManager.updateAppWidget(id, views) }
-        WidgetRefreshScheduler.enqueueImmediateRefresh(context, force = false)
+        refreshWidgetIfStaleAsync(this, context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -481,7 +485,7 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
         "💨 ${snapshot.windCompass}\n${snapshot.windKmh.formatWind(windUnit)}–${snapshot.windGustsKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
     )
     views.setTextViewText(R.id.widget_rain, "☂ $rainChance%\n${String.format(locale, "%.1f mm", rainMm)}")
-    views.setImageViewResource(R.id.widget_icon, snapshot.condition.toIconRes())
+    views.setImageViewResource(R.id.widget_icon, snapshot.condition.toIconRes(isDay = snapshot.isDay))
     views.setTextViewText(R.id.widget_temp, "${snapshot.tempC.formatTemp(unit)}°")
     views.setTextViewText(R.id.widget_sun, "↑ ${snapshot.sunriseLabel}\n↓ ${snapshot.sunsetLabel}")
     views.setTextViewText(R.id.widget_feels, "Feels like ${snapshot.feelsLikeC.formatTemp(unit)}°")
@@ -516,4 +520,22 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
         }
     }
     return views
+}
+
+internal fun refreshWidgetIfStaleAsync(receiver: AppWidgetProvider, context: Context) {
+    val appCtx = context.applicationContext
+    if (!WeatherPreferences.isSnapshotStale(appCtx)) return
+    val pending = receiver.goAsync()
+    CoroutineScope(Dispatchers.IO).launch {
+        try {
+            val ok = withTimeoutOrNull(8000L) {
+                runCatching { WeatherBackgroundUpdater.refreshNow(appCtx) }.getOrDefault(false)
+            } ?: false
+            if (!ok) {
+                WidgetRefreshScheduler.enqueueImmediateRefresh(appCtx, force = true)
+            }
+        } finally {
+            pending.finish()
+        }
+    }
 }

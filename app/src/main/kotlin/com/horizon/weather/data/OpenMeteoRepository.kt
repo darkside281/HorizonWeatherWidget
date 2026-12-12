@@ -3,6 +3,7 @@ package com.horizon.weather.data
 import com.horizon.weather.model.AlertSeverity
 import com.horizon.weather.model.DailyPoint
 import com.horizon.weather.model.HourlyPoint
+import com.horizon.weather.model.HourlyPollenPoint
 import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.PollenBreakdown
 import com.horizon.weather.model.SavedLocation
@@ -58,23 +59,33 @@ class OpenMeteoRepository {
             append("?latitude=${location.latitude}&longitude=${location.longitude}")
             append("&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,cloud_cover,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure")
             append("&minutely_15=precipitation&forecast_minutely_15=8")
-            append("&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index,surface_pressure")
+            append("&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,cloud_cover,precipitation_probability,precipitation,weather_code,is_day,visibility,uv_index,surface_pressure,wind_speed_10m,wind_gusts_10m,wind_direction_10m")
             append("&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant")
             append("&timezone=auto&past_days=1&forecast_days=10")
         }
         val body = httpGet(forecastUrl)
         val dto = json.decodeFromString<ForecastResponse>(body)
 
-        // Fetch Air Quality & Pollen (Tree, Grass, Weed) in best-effort mode
+        // Fetch Air Quality (PM2.5, PM10, NO2) & 3-day Hourly Pollen (Tree, Grass, Weed) in best-effort mode
         val aqDto = runCatching {
             val aqUrl = "https://air-quality-api.open-meteo.com/v1/air-quality" +
                 "?latitude=${location.latitude}&longitude=${location.longitude}" +
-                "&current=european_aqi,pm2_5,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen"
+                "&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,alder_pollen,birch_pollen,olive_pollen,grass_pollen,mugwort_pollen,ragweed_pollen" +
+                "&hourly=alder_pollen,birch_pollen,grass_pollen,mugwort_pollen&timezone=auto&forecast_days=3"
             json.decodeFromString<AirQualityResponse>(httpGet(aqUrl))
         }.getOrNull()
 
         val currentTime = runCatching { LocalDateTime.parse(dto.current.time) }.getOrNull()
-        val currentDateStr = currentTime?.toLocalDate()?.toString() ?: dto.current.time.take(10)
+        val currentLocalDate = currentTime?.toLocalDate() ?: LocalDate.now()
+        val lastYearDate = currentLocalDate.minusYears(1)
+        val histDto = runCatching {
+            val histUrl = "https://archive-api.open-meteo.com/v1/archive" +
+                "?latitude=${location.latitude}&longitude=${location.longitude}" +
+                "&start_date=$lastYearDate&end_date=$lastYearDate" +
+                "&daily=temperature_2m_max,temperature_2m_min&timezone=auto"
+            json.decodeFromString<HistoricalArchiveResponse>(httpGet(histUrl))
+        }.getOrNull()
+        val currentDateStr = currentLocalDate.toString()
         val todayDailyIdx = dto.daily.time.indexOfFirst { it == currentDateStr }.coerceAtLeast(0)
         val sunriseTime = dto.daily.sunrise.getOrNull(todayDailyIdx)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         val sunsetTime = dto.daily.sunset.getOrNull(todayDailyIdx)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
@@ -91,7 +102,7 @@ class OpenMeteoRepository {
         val lowC = dto.daily.tempMin.getOrNull(todayDailyIdx)?.roundToInt() ?: dto.current.temp.roundToInt()
 
         val startIndex = dto.hourly.time.indexOfFirst { it >= dto.current.time }.coerceAtLeast(0)
-        val rawHours = (startIndex until (startIndex + 48).coerceAtMost(dto.hourly.time.size)).map { i ->
+        val rawHours = (startIndex until (startIndex + 168).coerceAtMost(dto.hourly.time.size)).map { i ->
             val dt = runCatching { LocalDateTime.parse(dto.hourly.time[i]) }.getOrNull()
             val label = dt?.format(DateTimeFormatter.ofPattern("h a", Locale.US))?.lowercase() ?: dto.hourly.time[i]
             val cond = mapWmoCode(
@@ -99,12 +110,30 @@ class OpenMeteoRepository {
                 isDay = dto.hourly.isDay.getOrElse(i) { 1 } == 1,
                 isGoldenHour = false,
             )
+            val hWindDir = dto.hourly.windDirection.getOrElse(i) { dto.current.windDirection }.roundToInt()
+            val hDayOffset = if (dt != null) {
+                ChronoUnit.DAYS.between(currentLocalDate, dt.toLocalDate()).toInt().coerceAtLeast(0)
+            } else {
+                0
+            }
             val point = HourlyPoint(
                 timeLabel = if (i == startIndex) "Now" else label,
                 tempC = dto.hourly.temp.getOrElse(i) { dto.current.temp }.roundToInt(),
                 condition = cond,
                 precipChance = dto.hourly.precipProb.getOrElse(i) { 0 },
                 precipMm = dto.hourly.precipitation.getOrElse(i) { 0.0 }.toFloat(),
+                dayOffset = hDayOffset,
+                feelsLikeC = dto.hourly.apparentTemp.getOrElse(i) { dto.hourly.temp.getOrElse(i) { dto.current.temp } }.roundToInt(),
+                humidity = dto.hourly.humidity.getOrElse(i) { dto.current.humidity },
+                windKmh = dto.hourly.windSpeed.getOrElse(i) { dto.current.windSpeed }.roundToInt(),
+                windGustsKmh = dto.hourly.windGusts.getOrElse(i) { dto.current.windGusts }.roundToInt(),
+                windCompass = degreesToCompass(hWindDir),
+                windDirectionDeg = hWindDir,
+                uvIndex = dto.hourly.uvIndex.getOrElse(i) { 0.0 }.toFloat(),
+                dewPointC = dto.hourly.dewPoint.getOrElse(i) { dto.current.dewPoint }.roundToInt(),
+                cloudCoverPct = dto.hourly.cloudCover.getOrElse(i) { dto.current.cloudCover }.coerceIn(0, 100),
+                visibilityKm = ((dto.hourly.visibility.getOrElse(i) { 16000.0 }) / 1000.0).roundToInt().coerceAtLeast(1),
+                pressureHpa = dto.hourly.surfacePressure.getOrElse(i) { dto.current.surfacePressure }.roundToInt(),
             )
             dt to point
         }
@@ -251,6 +280,8 @@ class OpenMeteoRepository {
             else -> "Very Poor"
         }
         val pm25 = aqDto?.current?.pm25?.toFloat() ?: 5.0f
+        val pm10 = aqDto?.current?.pm10?.toFloat() ?: 11.0f
+        val no2 = aqDto?.current?.no2?.toFloat() ?: 14.0f
         val treeGrains = listOfNotNull(
             aqDto?.current?.alderPollen,
             aqDto?.current?.birchPollen,
@@ -271,6 +302,35 @@ class OpenMeteoRepository {
             weedGrains = weedGrains,
         )
         val pollenLevel = grainsToPollenLevel(maxOf(treeGrains, grassGrains, weedGrains))
+
+        val aqHourly = aqDto?.hourly
+        val hourlyPollen = if (aqHourly != null && aqHourly.time.isNotEmpty()) {
+            val pFmt = DateTimeFormatter.ofPattern("h a", Locale.US)
+            aqHourly.time.indices.mapNotNull { idx ->
+                val dt = runCatching { LocalDateTime.parse(aqHourly.time[idx]) }.getOrNull() ?: return@mapNotNull null
+                val dayOff = ChronoUnit.DAYS.between(currentLocalDate, dt.toLocalDate()).toInt()
+                if (dayOff !in 0..2) return@mapNotNull null
+                val tG = maxOf(
+                    aqHourly.alderPollen.getOrNull(idx)?.roundToInt() ?: 0,
+                    aqHourly.birchPollen.getOrNull(idx)?.roundToInt() ?: 0,
+                )
+                val gG = aqHourly.grassPollen.getOrNull(idx)?.roundToInt() ?: 0
+                val wG = aqHourly.mugwortPollen.getOrNull(idx)?.roundToInt() ?: 0
+                HourlyPollenPoint(
+                    timeLabel = dt.format(pFmt).lowercase(),
+                    dayOffset = dayOff,
+                    treeGrains = tG,
+                    grassGrains = gG,
+                    weedGrains = wG,
+                )
+            }
+        } else {
+            emptyList()
+        }
+
+        val lastYearLowC = histDto?.daily?.tempMin?.firstOrNull()?.roundToInt()
+        val lastYearHighC = histDto?.daily?.tempMax?.firstOrNull()?.roundToInt()
+        val lastYearYear = if (lastYearLowC != null && lastYearHighC != null) lastYearDate.year else null
 
         val alert = deriveWeatherAlert(
             condition = currentCondition,
@@ -329,11 +389,17 @@ class OpenMeteoRepository {
             aqiEuropean = aqi,
             aqiLabel = aqiLabel,
             pm25 = pm25,
+            pm10 = pm10,
+            no2 = no2,
             pollenLevel = pollenLevel,
             pollen = pollen,
+            hourlyPollen = hourlyPollen,
+            lastYearYear = lastYearYear,
+            lastYearLowC = lastYearLowC,
+            lastYearHighC = lastYearHighC,
             alert = alert,
             minutelyRain = minutelyRain,
-            hourly = mergedHours.take(18),
+            hourly = mergedHours.take(168),
             daily = dailyList,
             isDemo = false,
             updatedLabel = "Live • Open-Meteo",
@@ -486,6 +552,10 @@ private data class CurrentDto(
 private data class HourlyDto(
     val time: List<String> = emptyList(),
     @SerialName("temperature_2m") val temp: List<Double> = emptyList(),
+    @SerialName("apparent_temperature") val apparentTemp: List<Double> = emptyList(),
+    @SerialName("relative_humidity_2m") val humidity: List<Int> = emptyList(),
+    @SerialName("dew_point_2m") val dewPoint: List<Double> = emptyList(),
+    @SerialName("cloud_cover") val cloudCover: List<Int> = emptyList(),
     @SerialName("precipitation_probability") val precipProb: List<Int> = emptyList(),
     val precipitation: List<Double> = emptyList(),
     @SerialName("weather_code") val weatherCode: List<Int> = emptyList(),
@@ -493,6 +563,9 @@ private data class HourlyDto(
     val visibility: List<Double> = emptyList(),
     @SerialName("uv_index") val uvIndex: List<Double> = emptyList(),
     @SerialName("surface_pressure") val surfacePressure: List<Double> = emptyList(),
+    @SerialName("wind_speed_10m") val windSpeed: List<Double> = emptyList(),
+    @SerialName("wind_gusts_10m") val windGusts: List<Double> = emptyList(),
+    @SerialName("wind_direction_10m") val windDirection: List<Double> = emptyList(),
 )
 
 @Serializable
@@ -514,16 +587,39 @@ private data class DailyDto(
 @Serializable
 private data class AirQualityResponse(
     val current: AirQualityCurrentDto? = null,
+    val hourly: AirQualityHourlyDto? = null,
 )
 
 @Serializable
 private data class AirQualityCurrentDto(
     @SerialName("european_aqi") val europeanAqi: Int? = null,
     @SerialName("pm2_5") val pm25: Double? = null,
+    val pm10: Double? = null,
+    @SerialName("nitrogen_dioxide") val no2: Double? = null,
     @SerialName("alder_pollen") val alderPollen: Double? = null,
     @SerialName("birch_pollen") val birchPollen: Double? = null,
     @SerialName("olive_pollen") val olivePollen: Double? = null,
     @SerialName("grass_pollen") val grassPollen: Double? = null,
     @SerialName("mugwort_pollen") val mugwortPollen: Double? = null,
     @SerialName("ragweed_pollen") val ragweedPollen: Double? = null,
+)
+
+@Serializable
+private data class AirQualityHourlyDto(
+    val time: List<String> = emptyList(),
+    @SerialName("alder_pollen") val alderPollen: List<Double?> = emptyList(),
+    @SerialName("birch_pollen") val birchPollen: List<Double?> = emptyList(),
+    @SerialName("grass_pollen") val grassPollen: List<Double?> = emptyList(),
+    @SerialName("mugwort_pollen") val mugwortPollen: List<Double?> = emptyList(),
+)
+
+@Serializable
+private data class HistoricalArchiveResponse(
+    val daily: HistoricalDailyDto? = null,
+)
+
+@Serializable
+private data class HistoricalDailyDto(
+    @SerialName("temperature_2m_max") val tempMax: List<Double?> = emptyList(),
+    @SerialName("temperature_2m_min") val tempMin: List<Double?> = emptyList(),
 )

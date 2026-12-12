@@ -232,6 +232,27 @@ data class HourlyPoint(
     val precipMm: Float,
     val isSunset: Boolean = false,
     val isSunrise: Boolean = false,
+    val dayOffset: Int = 0,
+    val feelsLikeC: Int = tempC,
+    val humidity: Int = 60,
+    val windKmh: Int = 10,
+    val windGustsKmh: Int = 16,
+    val windCompass: String = "SW",
+    val windDirectionDeg: Int = 225,
+    val uvIndex: Float = 0f,
+    val dewPointC: Int = 6,
+    val cloudCoverPct: Int = 35,
+    val visibilityKm: Int = 16,
+    val pressureHpa: Int = 1014,
+)
+
+@Serializable
+data class HourlyPollenPoint(
+    val timeLabel: String,
+    val dayOffset: Int = 0,
+    val treeGrains: Int = 0,
+    val grassGrains: Int = 0,
+    val weedGrains: Int = 0,
 )
 
 @Serializable
@@ -301,8 +322,14 @@ data class WeatherSnapshot(
     val aqiEuropean: Int = 24,
     val aqiLabel: String = "Good",
     val pm25: Float = 6.2f,
+    val pm10: Float = 12.0f,
+    val no2: Float = 18.0f,
     val pollenLevel: String = "Low",
     val pollen: PollenBreakdown = PollenBreakdown(),
+    val hourlyPollen: List<HourlyPollenPoint> = emptyList(),
+    val lastYearYear: Int? = null,
+    val lastYearLowC: Int? = null,
+    val lastYearHighC: Int? = null,
     val alert: WeatherAlert? = null,
     val minutelyRain: List<MinutelyRainPoint> = emptyList(),
     val hourly: List<HourlyPoint>,
@@ -340,4 +367,26 @@ fun degreesToCompass(deg: Int): String {
     val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     val index = (((deg % 360) + 360) % 360 + 22) / 45 % 8
     return dirs[index]
+}
+
+fun computeMoonPhaseForDate(date: LocalDate): Pair<String, Int> {
+    val knownNewMoon = LocalDate.of(2000, 1, 6)
+    val daysSince = java.time.temporal.ChronoUnit.DAYS.between(knownNewMoon, date).toDouble()
+    val synodicMonth = 29.53058867
+    val cycle = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth
+    val phaseFraction = cycle / synodicMonth
+    val illumination = ((1.0 - kotlin.math.cos(phaseFraction * 2.0 * kotlin.math.PI)) / 2.0 * 100.0)
+        .toInt()
+        .coerceIn(0, 100)
+    val name = when {
+        phaseFraction < 0.03 || phaseFraction >= 0.97 -> "New Moon"
+        phaseFraction < 0.22 -> "Waxing Crescent"
+        phaseFraction < 0.28 -> "First Quarter"
+        phaseFraction < 0.47 -> "Waxing Gibbous"
+        phaseFraction < 0.53 -> "Full Moon"
+        phaseFraction < 0.72 -> "Waning Gibbous"
+        phaseFraction < 0.78 -> "Last Quarter"
+        else -> "Waning Crescent"
+    }
+    return name to illumination
 }

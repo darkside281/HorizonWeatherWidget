@@ -254,7 +254,7 @@ fun WeatherScreenContent(
         ?: if (state.seasonalDecorEnabled) autoSeasonalEvent else SeasonalEvent.NONE
     var isRadarFullscreen by remember { mutableStateOf(false) }
     var isAboutOpen by remember { mutableStateOf(false) }
-    var is48HourOpen by remember { mutableStateOf(false) }
+    var hourlyDialogDay by remember { mutableStateOf<Int?>(null) }
     var sceneTapNormalized by remember { mutableStateOf<Offset?>(null) }
     var sceneTapId by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -538,33 +538,6 @@ fun WeatherScreenContent(
                     color = Color.White.copy(alpha = 0.78f),
                     fontSize = 13.sp,
                 )
-                val diffC = snapshot.yesterdayTempDiffC
-                if (diffC != null) {
-                    val diffDisplay = if (state.unit == TempUnit.FAHRENHEIT) {
-                        kotlin.math.abs((diffC * 9.0 / 5.0).toInt())
-                    } else {
-                        kotlin.math.abs(diffC)
-                    }
-                    val compareText = when {
-                        diffC > 0 -> "↑ ${diffDisplay}° warmer than yesterday"
-                        diffC < 0 -> "↓ ${diffDisplay}° cooler than yesterday"
-                        else -> "Same temperature as yesterday"
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.24f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                    ) {
-                        Text(
-                            text = compareText,
-                            color = Color.White.copy(alpha = 0.90f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
                 if (state.savedLocations.size > 1) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -706,9 +679,28 @@ fun WeatherScreenContent(
                             snapshot = snapshot,
                             palette = palette,
                             unit = state.unit,
-                            onOpen48Hour = { is48HourOpen = true },
+                            onOpen48Hour = { hourlyDialogDay = 0 },
                         )
+                        if (snapshot.yesterdayTempDiffC != null) {
+                            TodaysTemperatureCard(
+                                snapshot = snapshot,
+                                unit = state.unit,
+                                palette = palette,
+                            )
+                        }
+                        if (snapshot.lastYearYear != null) {
+                            HistoricalDayCard(
+                                snapshot = snapshot,
+                                unit = state.unit,
+                                palette = palette,
+                            )
+                        }
                         OutdoorActivityCard(
+                            snapshot = snapshot,
+                            windUnit = state.windUnit,
+                            palette = palette,
+                        )
+                        WindForecastCard(
                             snapshot = snapshot,
                             windUnit = state.windUnit,
                             palette = palette,
@@ -735,6 +727,7 @@ fun WeatherScreenContent(
                             palette = palette,
                             unit = state.unit,
                             windUnit = state.windUnit,
+                            onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
                         )
                         InteractiveRadarCard(
                             snapshot = snapshot,
@@ -755,13 +748,44 @@ fun WeatherScreenContent(
                     snapshot = snapshot,
                     palette = palette,
                     unit = state.unit,
-                    onOpen48Hour = { is48HourOpen = true },
+                    onOpen48Hour = { hourlyDialogDay = 0 },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
+
+                // 1a. Today's Temperature comparison card
+                if (snapshot.yesterdayTempDiffC != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    TodaysTemperatureCard(
+                        snapshot = snapshot,
+                        unit = state.unit,
+                        palette = palette,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+
+                // 1a2. On This Day Last Year historical temperatures
+                if (snapshot.lastYearYear != null) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HistoricalDayCard(
+                        snapshot = snapshot,
+                        unit = state.unit,
+                        palette = palette,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
 
                 // 1b. Outdoor Activity & Comfort Card
                 Spacer(modifier = Modifier.height(14.dp))
                 OutdoorActivityCard(
+                    snapshot = snapshot,
+                    windUnit = state.windUnit,
+                    palette = palette,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                // 1c. Full-Width Wind Card with Calm -> Hurricane Force scale
+                Spacer(modifier = Modifier.height(14.dp))
+                WindForecastCard(
                     snapshot = snapshot,
                     windUnit = state.windUnit,
                     palette = palette,
@@ -775,6 +799,7 @@ fun WeatherScreenContent(
                     palette = palette,
                     unit = state.unit,
                     windUnit = state.windUnit,
+                    onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
 
@@ -824,11 +849,14 @@ fun WeatherScreenContent(
             }
         }
 
-        if (is48HourOpen) {
+        val openHourlyDay = hourlyDialogDay
+        if (openHourlyDay != null) {
             Hourly48ForecastDialog(
                 snapshot = snapshot,
                 unit = state.unit,
-                onDismiss = { is48HourOpen = false },
+                windUnit = state.windUnit,
+                initialDayIndex = openHourlyDay,
+                onDismiss = { hourlyDialogDay = null },
             )
         }
 
