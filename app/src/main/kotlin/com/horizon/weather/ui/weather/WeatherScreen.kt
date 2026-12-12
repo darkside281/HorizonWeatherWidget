@@ -662,8 +662,18 @@ fun WeatherScreenContent(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
+            // Smart conversational Weather Brief right above Hourly Forecast
+            WeatherBriefCard(
+                snapshot = snapshot,
+                unit = state.unit,
+                windUnit = state.windUnit,
+                palette = palette,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
             if (isTablet) {
-                // Row 1: Hourly (left) + 10-Day (right)
+                // Balanced 2-column tablet grid so left & right columns end at matching heights
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -700,16 +710,7 @@ fun WeatherScreenContent(
                             windUnit = state.windUnit,
                             palette = palette,
                         )
-                        WindForecastCard(
-                            snapshot = snapshot,
-                            windUnit = state.windUnit,
-                            palette = palette,
-                        )
                         PrecipitationCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                        )
-                        AirQualityPollenCard(
                             snapshot = snapshot,
                             palette = palette,
                         )
@@ -729,10 +730,19 @@ fun WeatherScreenContent(
                             windUnit = state.windUnit,
                             onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
                         )
+                        WindForecastCard(
+                            snapshot = snapshot,
+                            windUnit = state.windUnit,
+                            palette = palette,
+                        )
                         InteractiveRadarCard(
                             snapshot = snapshot,
                             palette = palette,
                             onOpenFullscreen = { isRadarFullscreen = true },
+                        )
+                        AirQualityPollenCard(
+                            snapshot = snapshot,
+                            palette = palette,
                         )
                         ExpandedMetricsGrid(
                             snapshot = snapshot,

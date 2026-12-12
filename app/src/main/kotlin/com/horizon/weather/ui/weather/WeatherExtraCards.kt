@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -811,6 +813,178 @@ private fun PollenCategoryTile(
 }
 
 @Composable
+fun WeatherBriefCard(
+    snapshot: WeatherSnapshot,
+    unit: TempUnit,
+    windUnit: WindUnit,
+    palette: WeatherPalette,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(true) }
+
+    val brief = remember(snapshot, unit, windUnit) {
+        val hourNow = LocalTime.now().hour
+        val partOfDay = when (hourNow) {
+            in 5..11 -> "morning"
+            in 12..16 -> "afternoon"
+            in 17..20 -> "evening"
+            else -> "night"
+        }
+        val tempWord = when {
+            snapshot.tempC <= 2 -> "Cold"
+            snapshot.tempC <= 8 -> "Chilly"
+            snapshot.tempC <= 14 -> "Cool"
+            snapshot.tempC <= 21 -> "Mild"
+            snapshot.tempC <= 27 -> "Warm"
+            else -> "Hot"
+        }
+        val skyWord = when (snapshot.condition) {
+            WeatherCondition.SUNNY -> "sunny"
+            WeatherCondition.CLEAR_NIGHT -> "clear"
+            WeatherCondition.GOLDEN_HOUR -> "bright"
+            WeatherCondition.MOSTLY_CLOUDY -> "cloudy"
+            WeatherCondition.FOGGY -> "foggy"
+            WeatherCondition.DRIZZLE -> "drizzly"
+            WeatherCondition.LIGHT_RAIN -> "showery"
+            WeatherCondition.RAINY -> "rainy"
+            WeatherCondition.THUNDERSTORM -> "stormy"
+            WeatherCondition.SNOWY -> "snowy"
+        }
+
+        val next12 = snapshot.hourly.filter { !it.isSunset }.take(12)
+        val rainPeak = next12.maxByOrNull { it.precipChance }
+        val totalRainMm = next12.sumOf { it.precipMm.toDouble() }.toFloat()
+        val isWetNow = snapshot.condition == WeatherCondition.RAINY ||
+            snapshot.condition == WeatherCondition.LIGHT_RAIN ||
+            snapshot.condition == WeatherCondition.DRIZZLE ||
+            snapshot.condition == WeatherCondition.THUNDERSTORM
+
+        val leadSentence = when {
+            isWetNow -> "$tempWord and $skyWord $partOfDay — keep a waterproof coat or umbrella handy."
+            rainPeak != null && rainPeak.precipChance >= 55 ->
+                "$tempWord and $skyWord $partOfDay with rain likely around ${rainPeak.timeLabel}."
+            rainPeak != null && rainPeak.precipChance >= 25 ->
+                "$tempWord and $skyWord $partOfDay with a slight chance of rain around ${rainPeak.timeLabel}, unlikely to amount to much."
+            snapshot.windGustsKmh >= 42 ->
+                "$tempWord, breezy and $skyWord $partOfDay with dry skies ahead."
+            else ->
+                "$tempWord and $skyWord $partOfDay with dry, settled conditions ahead."
+        }
+
+        val minNext = (next12.minOfOrNull { it.tempC } ?: snapshot.lowC).formatTemp(unit)
+        val maxNext = (next12.maxOfOrNull { it.tempC } ?: snapshot.highC).formatTemp(unit)
+        val feelsDisplay = snapshot.feelsLikeC.formatTemp(unit)
+
+        val bullet1 = "${snapshot.condition.label} at the moment, feeling like $feelsDisplay${unit.symbol}."
+        val bullet2 = if (minNext == maxNext) {
+            "$tempWord for the rest of today around $minNext${unit.symbol}."
+        } else {
+            "$tempWord for the rest of today with temperatures between $minNext${unit.symbol} – $maxNext${unit.symbol}."
+        }
+        val bullet3 = when {
+            rainPeak != null && rainPeak.precipChance >= 25 -> {
+                val amountPhrase = when {
+                    totalRainMm >= 6f -> "Steady rainfall is expected."
+                    totalRainMm >= 1.5f -> "Light to moderate rainfall is expected."
+                    totalRainMm >= 0.2f -> "Only light rainfall is expected."
+                    else -> "Little to no measurable rain expected."
+                }
+                "${rainPeak.precipChance}% chance of rain around ${rainPeak.timeLabel}. $amountPhrase"
+            }
+            else -> "Dry skies expected for the next 12 hours — no umbrella needed."
+        }
+        val aqiPhrase = when {
+            snapshot.aqiEuropean <= 20 -> "Clean air with very low pollution at the moment."
+            snapshot.aqiEuropean <= 40 -> "Low air pollution at the moment."
+            snapshot.aqiEuropean <= 60 -> "Moderate air pollution right now."
+            else -> "Elevated air pollution — sensitive groups take care."
+        }
+        val bullet4 = if (snapshot.lowC <= 1) {
+            "Overnight low near ${snapshot.lowC.formatTemp(unit)}${unit.symbol} — watch for morning frost. $aqiPhrase"
+        } else {
+            "Air quality: $aqiPhrase"
+        }
+
+        leadSentence to listOf(bullet1, bullet2, bullet3, bullet4)
+    }
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color(0xFF81D4FA),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Weather brief",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse brief" else "Expand brief",
+                    tint = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = brief.first,
+                color = Color.White.copy(alpha = 0.94f),
+                fontSize = 14.5.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Normal,
+            )
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    brief.second.forEach { line ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Text(
+                                text = "•",
+                                color = Color(0xFF81D4FA),
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                            Text(
+                                text = line,
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun TodaysTemperatureCard(
     snapshot: WeatherSnapshot,
     unit: TempUnit,
@@ -1201,39 +1375,56 @@ fun SunMoonCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Dashed Moon Arc with Moonrise & Moonset times
-                Canvas(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(50.dp),
                 ) {
-                    val padX = 24f
-                    val startX = padX
-                    val endX = size.width - padX
-                    val baseY = size.height - 6f
-                    val peakY = 10f
-                    val ctrlX = size.width / 2f
-                    val ctrlY = peakY - (baseY - peakY) * 0.45f
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val padX = 24f
+                        val startX = padX
+                        val endX = size.width - padX
+                        val baseY = size.height - 8f
+                        val peakY = 10f
+                        val ctrlX = size.width / 2f
+                        val ctrlY = peakY - (baseY - peakY) * 0.45f
 
-                    val moonArc = Path().apply {
-                        moveTo(startX, baseY)
-                        quadraticTo(ctrlX, ctrlY, endX, baseY)
+                        val moonArc = Path().apply {
+                            moveTo(startX, baseY)
+                            quadraticTo(ctrlX, ctrlY, endX, baseY)
+                        }
+                        drawPath(
+                            path = moonArc,
+                            color = Color(0xFFFFF176).copy(alpha = if (lunarMeta.third.first) 0.55f else 0.28f),
+                            style = Stroke(
+                                width = 2.6f,
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
+                            ),
+                        )
+                        if (lunarMeta.third.first) {
+                            val t = lunarMeta.third.second
+                            val u = 1f - t
+                            val mx = u * u * startX + 2f * u * t * ctrlX + t * t * endX
+                            val my = u * u * baseY + 2f * u * t * ctrlY + t * t * baseY
+                            drawCircle(Color(0x66FFF176), radius = 12f, center = Offset(mx, my))
+                            drawCircle(Color(0xFFFFF59D), radius = 6.5f, center = Offset(mx, my))
+                        } else {
+                            // Soft dimmed moon marker parked at the horizon end when below horizon
+                            val parked = Offset(endX, baseY)
+                            drawCircle(Color(0x33FFF176), radius = 10f, center = parked)
+                            drawCircle(Color(0xB3DCE6F2), radius = 5.5f, center = parked)
+                        }
                     }
-                    drawPath(
-                        path = moonArc,
-                        color = Color(0xFFFFF176).copy(alpha = if (lunarMeta.third.first) 0.55f else 0.25f),
-                        style = Stroke(
-                            width = 2.6f,
-                            cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
-                        ),
-                    )
-                    if (lunarMeta.third.first) {
-                        val t = lunarMeta.third.second
-                        val u = 1f - t
-                        val mx = u * u * startX + 2f * u * t * ctrlX + t * t * endX
-                        val my = u * u * baseY + 2f * u * t * ctrlY + t * t * baseY
-                        drawCircle(Color(0x66FFF176), radius = 12f, center = Offset(mx, my))
-                        drawCircle(Color(0xFFFFF59D), radius = 6.5f, center = Offset(mx, my))
+                    if (!lunarMeta.third.first) {
+                        Text(
+                            text = "Below horizon",
+                            color = Color.White.copy(alpha = 0.58f),
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 4.dp),
+                        )
                     }
                 }
 
@@ -1754,7 +1945,7 @@ private fun ExtraMetricTile(
     palette: WeatherPalette,
     modifier: Modifier = Modifier,
 ) {
-    GlassWeatherCard(palette = palette, modifier = modifier.height(152.dp)) {
+    GlassWeatherCard(palette = palette, modifier = modifier.height(168.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1810,7 +2001,7 @@ private fun PressureDialTile(
     palette: WeatherPalette,
     modifier: Modifier = Modifier,
 ) {
-    GlassWeatherCard(palette = palette, modifier = modifier.height(152.dp)) {
+    GlassWeatherCard(palette = palette, modifier = modifier.height(168.dp)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
