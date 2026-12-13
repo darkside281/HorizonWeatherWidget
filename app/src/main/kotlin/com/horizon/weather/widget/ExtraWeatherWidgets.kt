@@ -219,9 +219,7 @@ private fun buildFrostedDashboardViews(context: Context): RemoteViews {
     }
     views.setTextViewText(R.id.frosted_sun_pill, sunPillText)
 
-    val rainChance = snapshot.hourly.firstOrNull()?.precipChance
-        ?: snapshot.daily.firstOrNull()?.precipChance
-        ?: 0
+    val rainChance = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }?.precipChance ?: 0
     views.setTextViewText(R.id.frosted_rain_pill, "Rain $rainChance%")
     views.setTextViewText(R.id.frosted_humidity, "Humidity ${snapshot.humidity}%")
     views.setTextViewText(R.id.frosted_wind, "Wind ${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}")
@@ -277,7 +275,7 @@ private fun buildProCompassViews(context: Context): RemoteViews {
     )
     views.setTextViewText(R.id.pro_location, snapshot.locationName)
 
-    val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
+    val rainChance = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }?.precipChance ?: 0
     views.setTextViewText(R.id.pro_precip_pct, "$rainChance%")
     views.setTextViewText(R.id.pro_pressure, "${snapshot.pressureHpa} hPa")
     views.setTextViewText(R.id.pro_wind_dir, snapshot.windCompass)
@@ -438,7 +436,7 @@ private fun buildTabletTransparentViews(context: Context): RemoteViews {
 
     val locale = Locale.getDefault()
     val shortDate = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM", locale))
-    val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
+    val rainChance = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }?.precipChance ?: 0
 
     views.setTextViewText(R.id.tab_trans_location, "➤ ${snapshot.locationName}")
     views.setTextViewText(R.id.tab_trans_date_cond, "$shortDate  •  ${snapshot.condition.label}")
@@ -505,9 +503,7 @@ private fun buildTabletGlassViews(context: Context): RemoteViews {
     }
     views.setTextViewText(R.id.tab_glass_sun_pill, sunPillText)
 
-    val rainChance = snapshot.hourly.firstOrNull()?.precipChance
-        ?: snapshot.daily.firstOrNull()?.precipChance
-        ?: 0
+    val rainChance = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }?.precipChance ?: 0
     views.setTextViewText(R.id.tab_glass_rain, "$rainChance%")
     views.setTextViewText(R.id.tab_glass_wind, "${snapshot.windKmh.formatWind(windUnit)} ${windUnit.speedLabel} ${snapshot.windCompass}")
     views.setTextViewText(R.id.tab_glass_humidity, "${snapshot.humidity}%")

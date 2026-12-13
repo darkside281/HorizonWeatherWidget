@@ -152,7 +152,7 @@ class MinimalPillWidget : GlanceAppWidget() {
     private fun MinimalPillContent(snapshot: WeatherSnapshot, unit: TempUnit, scale: Float, @Suppress("UNUSED_PARAMETER") rev: Long) {
         val white = ColorProvider(Color.White)
         val muted = ColorProvider(Color(0xCCFFFFFF))
-        val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
+        val rainChance = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }?.precipChance ?: 0
 
         Row(
             modifier = GlanceModifier
@@ -474,8 +474,9 @@ private fun buildTransparentRemoteViews(context: Context, includeDaily: Boolean)
 
     val locale = Locale.getDefault()
     val dateText = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
-    val rainChance = snapshot.hourly.firstOrNull()?.precipChance ?: 0
-    val rainMm = snapshot.hourly.firstOrNull()?.precipMm ?: 0f
+    val currentHour = snapshot.hourly.firstOrNull { !it.isSunrise && !it.isSunset }
+    val rainChance = currentHour?.precipChance ?: 0
+    val rainMm = currentHour?.precipMm ?: 0f
 
     views.setTextViewText(R.id.widget_location, "➤ ${snapshot.locationName}")
     views.setTextViewText(R.id.widget_date, dateText)

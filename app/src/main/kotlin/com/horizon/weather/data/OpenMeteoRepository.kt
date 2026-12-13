@@ -162,6 +162,13 @@ class OpenMeteoRepository {
         }
 
         val dailyTimeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+        val rainyConditions = setOf(
+            WeatherCondition.DRIZZLE,
+            WeatherCondition.LIGHT_RAIN,
+            WeatherCondition.RAINY,
+            WeatherCondition.THUNDERSTORM,
+        )
+        val remainingTodayHours = mergedHours.filter { it.dayOffset == 0 && !it.isSunrise && !it.isSunset }
         val dailyList = (todayDailyIdx until dto.daily.time.size).mapIndexed { offset, i ->
             val date = runCatching { LocalDate.parse(dto.daily.time[i]) }.getOrNull()
             val dayName = when (offset) {
@@ -175,12 +182,30 @@ class OpenMeteoRepository {
             val daySunset = dto.daily.sunset.getOrNull(i)?.let {
                 runCatching { LocalDateTime.parse(it).format(dailyTimeFmt).lowercase() }.getOrNull()
             }.orEmpty()
+            val apiCondition = mapWmoCode(dto.daily.weatherCode.getOrElse(i) { 0 }, isDay = true, isGoldenHour = false)
+            val apiPrecipChance = dto.daily.precipProbMax.getOrElse(i) { 0 }
+            val effectivePrecipChance = if (offset == 0 && remainingTodayHours.isNotEmpty()) {
+                remainingTodayHours.maxOf { it.precipChance }
+            } else {
+                apiPrecipChance
+            }
+            val effectiveCondition = if (
+                offset == 0 &&
+                apiCondition in rainyConditions &&
+                effectivePrecipChance < 25 &&
+                remainingTodayHours.isNotEmpty() &&
+                remainingTodayHours.none { it.condition in rainyConditions }
+            ) {
+                remainingTodayHours.first().condition
+            } else {
+                apiCondition
+            }
             DailyPoint(
                 dayLabel = dayName,
-                condition = mapWmoCode(dto.daily.weatherCode.getOrElse(i) { 0 }, isDay = true, isGoldenHour = false),
+                condition = effectiveCondition,
                 lowC = dto.daily.tempMin.getOrElse(i) { 0.0 }.roundToInt(),
                 highC = dto.daily.tempMax.getOrElse(i) { 0.0 }.roundToInt(),
-                precipChance = dto.daily.precipProbMax.getOrElse(i) { 0 },
+                precipChance = effectivePrecipChance,
                 windKmh = dto.daily.windSpeedMax.getOrElse(i) { 12.0 }.roundToInt(),
                 windCompass = degreesToCompass(windDir),
                 precipMm = dto.daily.precipSum.getOrElse(i) { 0.0 }.toFloat(),

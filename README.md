@@ -4,6 +4,8 @@
   <h1>Horizon Weather</h1>
 
   <p>A modern Android weather app and 12-widget phone &amp; tablet home screen suite built with Jetpack Compose and a 100% procedural animated alpine landscape.</p>
+
+  <p><a href="GUIDE.md"><strong>Read the Full Illustrated User Guide →</strong></a></p>
 </div>
 
 ## Screenshots

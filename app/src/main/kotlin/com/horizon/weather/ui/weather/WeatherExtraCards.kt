@@ -820,7 +820,7 @@ fun WeatherBriefCard(
     palette: WeatherPalette,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(false) }
 
     val brief = remember(snapshot, unit, windUnit) {
         val hourNow = LocalTime.now().hour
@@ -1105,10 +1105,15 @@ fun SunMoonCard(
         val sinceRise = Duration.between(moonrise, now).toMinutes().let { if (it < 0) it + 24 * 60 else it }
         val moonProg = (sinceRise.toFloat() / moonSpanMins.toFloat()).coerceIn(0f, 1f)
         val isMoonUp = sinceRise in 0..moonSpanMins
+        val minsSinceSet = (sinceRise - moonSpanMins).coerceAtLeast(0)
+        val minsUntilRise = (24 * 60L - sinceRise).coerceAtLeast(0)
+        val parkAtRise = !isMoonUp && minsUntilRise < minsSinceSet
+        val riseStr = moonrise.format(timeFmt).lowercase()
+        val setStr = moonset.format(timeFmt).lowercase()
         Triple(
             ageInt,
-            moonrise.format(timeFmt).lowercase() to moonset.format(timeFmt).lowercase(),
-            isMoonUp to moonProg,
+            riseStr to setStr,
+            Triple(isMoonUp, moonProg, parkAtRise),
         )
     }
 
@@ -1410,16 +1415,20 @@ fun SunMoonCard(
                             drawCircle(Color(0x66FFF176), radius = 12f, center = Offset(mx, my))
                             drawCircle(Color(0xFFFFF59D), radius = 6.5f, center = Offset(mx, my))
                         } else {
-                            // Soft dimmed moon marker parked at the horizon end when below horizon
-                            val parked = Offset(endX, baseY)
+                            // Soft dimmed moon marker parked at Moonrise (left) or Moonset (right)
+                            val parked = Offset(if (lunarMeta.third.third) startX else endX, baseY)
                             drawCircle(Color(0x33FFF176), radius = 10f, center = parked)
                             drawCircle(Color(0xB3DCE6F2), radius = 5.5f, center = parked)
                         }
                     }
                     if (!lunarMeta.third.first) {
                         Text(
-                            text = "Below horizon",
-                            color = Color.White.copy(alpha = 0.58f),
+                            text = if (lunarMeta.third.third) {
+                                "Rises at ${lunarMeta.second.first}"
+                            } else {
+                                "Set at ${lunarMeta.second.second}"
+                            },
+                            color = Color.White.copy(alpha = 0.65f),
                             fontSize = 11.sp,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -1613,7 +1622,8 @@ private fun UvMeterTile(
                 Text(
                     text = levelLabel,
                     color = Color.White,
-                    fontSize = 24.sp,
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1718,27 +1728,35 @@ private fun HumidityBarTile(
                     text = "$clamped%",
                     color = Color.White,
                     fontSize = 26.sp,
+                    lineHeight = 30.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f)),
+                        .height(22.dp),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth((clamped / 100f).coerceIn(0.08f, 1f))
-                            .height(10.dp)
+                            .fillMaxWidth()
+                            .height(8.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFFE1F5FE), Color(0xFF4FC3F7))
-                                )
-                            ),
-                    )
+                            .background(Color.White.copy(alpha = 0.22f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((clamped / 100f).coerceIn(0.08f, 1f))
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFFE1F5FE), Color(0xFF4FC3F7))
+                                    )
+                                ),
+                        )
+                    }
                 }
             }
         }

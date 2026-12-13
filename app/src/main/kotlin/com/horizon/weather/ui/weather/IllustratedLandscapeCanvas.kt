@@ -285,18 +285,21 @@ fun IllustratedLandscapeCanvas(
         if (condition != WeatherCondition.CLEAR_NIGHT) {
             translate(top = -p * h * 0.02f) {
                 val cloudAlpha = when {
+                    effectiveNight && condition == WeatherCondition.MOSTLY_CLOUDY -> 0.54f
                     effectiveNight -> 0.36f
                     condition == WeatherCondition.SUNNY -> 0.24f
                     condition == WeatherCondition.GOLDEN_HOUR -> 0.30f
-                    condition == WeatherCondition.MOSTLY_CLOUDY -> 0.52f
-                    condition == WeatherCondition.THUNDERSTORM -> 0.46f
+                    condition == WeatherCondition.MOSTLY_CLOUDY -> 0.72f
+                    condition == WeatherCondition.THUNDERSTORM -> 0.54f
                     else -> 0.45f
                 }
                 val cloudColor = when {
                     effectiveNight && condition == WeatherCondition.FOGGY -> Color(0xFF6B8096)
+                    effectiveNight && condition == WeatherCondition.MOSTLY_CLOUDY -> Color(0xFF395074)
                     effectiveNight -> Color(0xFF2C4166)
                     condition == WeatherCondition.GOLDEN_HOUR -> Color(0xFFFFD8B0)
                     condition == WeatherCondition.THUNDERSTORM -> Color(0xFF3A4C70)
+                    condition == WeatherCondition.MOSTLY_CLOUDY -> Color(0xFFF0F5FA)
                     condition == WeatherCondition.DRIZZLE -> Color(0xFFD6E3EE)
                     condition == WeatherCondition.LIGHT_RAIN -> Color(0xFFCEE0EE)
                     condition == WeatherCondition.RAINY -> Color(0xFFC5D7E8)
@@ -304,25 +307,81 @@ fun IllustratedLandscapeCanvas(
                 }
                 val cloudSpan = w * 1.6f
                 val cloudOffset = w * 0.30f
-                drawCloudCluster(
-                    centerX = ((w * 0.25f + drift * cloudSpan) % cloudSpan) - cloudOffset,
-                    centerY = h * 0.19f,
-                    scale = w * 0.24f,
-                    color = cloudColor.copy(alpha = cloudAlpha),
-                )
-                drawCloudCluster(
-                    centerX = ((w * 0.95f + drift * cloudSpan) % cloudSpan) - cloudOffset,
-                    centerY = h * 0.31f,
-                    scale = w * 0.29f,
-                    color = cloudColor.copy(alpha = cloudAlpha * 0.88f),
-                )
-                if (condition == WeatherCondition.MOSTLY_CLOUDY || condition == WeatherCondition.THUNDERSTORM || isRainy) {
-                    drawCloudCluster(
-                        centerX = ((w * 0.58f + drift * cloudSpan) % cloudSpan) - cloudOffset,
-                        centerY = h * 0.13f,
-                        scale = w * 0.21f,
-                        color = cloudColor.copy(alpha = cloudAlpha * 0.74f),
+
+                if (condition == WeatherCondition.MOSTLY_CLOUDY) {
+                    // Soft atmospheric overcast veil across the upper sky
+                    val veilColor = if (effectiveNight) Color(0xFF1F304D) else Color(0xFFD9E6F2)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                veilColor.copy(alpha = if (effectiveNight) 0.24f else 0.22f),
+                                veilColor.copy(alpha = if (effectiveNight) 0.12f else 0.10f),
+                                Color.Transparent,
+                            ),
+                            startY = 0f,
+                            endY = h * 0.46f,
+                        ),
+                        size = Size(w, h * 0.46f),
                     )
+
+                    // Back high-altitude cloud deck (wider, softer, cooler-shaded)
+                    val backColor = if (effectiveNight) Color(0xFF273B5B) else Color(0xFFC7D8E8)
+                    val backSpan = w * 1.85f
+                    val backOffset = w * 0.42f
+                    val backClouds = listOf(
+                        Triple(0.08f, 0.11f, 0.36f),
+                        Triple(0.46f, 0.16f, 0.40f),
+                        Triple(0.84f, 0.10f, 0.34f),
+                        Triple(1.22f, 0.22f, 0.38f),
+                        Triple(1.56f, 0.15f, 0.35f),
+                    )
+                    backClouds.forEach { (xFrac, yFrac, scaleFrac) ->
+                        drawCloudCluster(
+                            centerX = ((w * xFrac + drift * backSpan) % backSpan) - backOffset,
+                            centerY = h * yFrac,
+                            scale = w * scaleFrac,
+                            color = backColor.copy(alpha = cloudAlpha * 0.68f),
+                        )
+                    }
+
+                    // Mid & foreground layered drifting clouds
+                    val frontClouds = listOf(
+                        Triple(0.18f, 0.20f, 0.30f),
+                        Triple(0.56f, 0.13f, 0.25f),
+                        Triple(0.92f, 0.29f, 0.33f),
+                        Triple(1.28f, 0.19f, 0.27f),
+                        Triple(0.36f, 0.34f, 0.26f),
+                    )
+                    frontClouds.forEachIndexed { idx, (xFrac, yFrac, scaleFrac) ->
+                        val alphaMul = if (idx % 2 == 0) 1.0f else 0.84f
+                        drawCloudCluster(
+                            centerX = ((w * xFrac + drift * cloudSpan) % cloudSpan) - cloudOffset,
+                            centerY = h * yFrac,
+                            scale = w * scaleFrac,
+                            color = cloudColor.copy(alpha = (cloudAlpha * alphaMul).coerceAtMost(0.86f)),
+                        )
+                    }
+                } else {
+                    drawCloudCluster(
+                        centerX = ((w * 0.25f + drift * cloudSpan) % cloudSpan) - cloudOffset,
+                        centerY = h * 0.19f,
+                        scale = w * 0.24f,
+                        color = cloudColor.copy(alpha = cloudAlpha),
+                    )
+                    drawCloudCluster(
+                        centerX = ((w * 0.95f + drift * cloudSpan) % cloudSpan) - cloudOffset,
+                        centerY = h * 0.31f,
+                        scale = w * 0.29f,
+                        color = cloudColor.copy(alpha = cloudAlpha * 0.88f),
+                    )
+                    if (condition == WeatherCondition.THUNDERSTORM || isRainy) {
+                        drawCloudCluster(
+                            centerX = ((w * 0.58f + drift * cloudSpan) % cloudSpan) - cloudOffset,
+                            centerY = h * 0.13f,
+                            scale = w * 0.21f,
+                            color = cloudColor.copy(alpha = cloudAlpha * 0.74f),
+                        )
+                    }
                 }
             }
         }
