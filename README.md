@@ -23,7 +23,7 @@
 </p>
 
 ## Features
-- **Procedural Animated Alpine Landscape**: Live painterly sky, multi-layered drifting clouds, rolling hills, wind-swaying pines, cosy cabin with wind-blown chimney smoke, river reflections, drizzle, light/heavy rain, snow flurries, fog, stars, lightning, real sun & moon sky arcs, and interactive taps (birds by day, shooting stars & fireworks by night, river ripples, cabin glow).
+- **15 Procedural Animated Weather Scenes**: Live painterly sky with sunlit cloud depth, valley mist, mountain ridge highlights, glowing cabin with wind-blown chimney smoke, and 15 distinct weather scenes (`Clear Sky`, `Partly Cloudy`, `Mostly Cloudy`, `Overcast`, `Golden Hour`, `Drizzle`, `Light Rain`, `Rain`, `Sleet & Freezing Rain`, `Thunderstorms`, `Hailstorm`, `Snow Flurries`, `Heavy Snow`, `Foggy`, `Clear Night`) — plus automatic **Frost & Ice** sheen when freezing, **Windy Gusts** ribbons & leaves, ambient fireflies, winter aurora, real sun & moon sky arcs, and interactive taps.
 - **15 Seasonal & Cultural Holiday Scenes**: Automatic animated holiday scenes (Christmas twinkling lights, Halloween, Bonfire Night, Diwali, Holi, Eid, Hanukkah, Vesak, Lunar New Year, New Year's Eve, Easter, Valentine's Day, St. Patrick's Day, Spring Blossoms, Midsummer) with a traditions picker in Settings.
 - **Plain-English Forecasts & Insights**:
   - Collapsible **Weather brief** headline & bullet summary.
@@ -34,7 +34,8 @@
   - Dedicated **Wind Forecast** compass & strength scale, visual **UV Index**, **Humidity**, **Dew Point**, **Pressure**, and **Visibility** cards.
   - Plain-English **Air Quality & Pollen** breakdown (Tree / Grass / Weed) with 3-day hourly hay-fever advice.
   - **Sun & Moon** cards with daylight/night duration, live arcs, moon age/illumination, and a 28-day Lunar Calendar.
-- **On-Demand Live Weather Radar**: Interactive radar (Radar / Rain / Wind / Clouds / Temp layers) with full-screen pan & zoom, loaded on tap to save battery.
+- **Live Weather Radar**: Interactive radar (Radar / Rain / Wind / Clouds / Temp layers) with full-screen pan & zoom — starts automatically when the app is open and shuts down cleanly when out of focus to save battery.
+- **Split Weather Notifications**: Independent toggles in **Settings → General** for **Major Weather Warnings** (storms, high winds, heavy rain, snow, hail & ice) and **Everyday Rain & Frost Alerts**.
 - **12 Phone & Tablet Home Screen Widgets** with automatic background refresh, night-aware icons, tap-to-refresh, and independent location pinning:
   - **Horizon Scenic (4×2)**
   - **Horizon Frosted Pill (4×1)**

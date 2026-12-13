@@ -51,6 +51,7 @@ fun IllustratedLandscapeCanvas(
     moonIllumination: Int = 35,
     windKmh: Int = 10,
     windDirectionDeg: Int = 225,
+    tempC: Int = 12,
     scrollProgressProvider: () -> Float = { 0f },
     seasonalEvent: SeasonalEvent = SeasonalEvent.NONE,
     sceneTapNormalized: Offset? = null,
@@ -180,10 +181,14 @@ fun IllustratedLandscapeCanvas(
         val w = size.width
         val h = size.height
         val effectiveNight = !isDay || condition == WeatherCondition.CLEAR_NIGHT
-        val isSnowy = condition == WeatherCondition.SNOWY
+        val isHeavySnow = condition == WeatherCondition.HEAVY_SNOW
+        val isSnowy = condition == WeatherCondition.SNOWY || isHeavySnow
         val isDrizzle = condition == WeatherCondition.DRIZZLE
         val isLightRain = condition == WeatherCondition.LIGHT_RAIN
-        val isRainy = isDrizzle || isLightRain || condition == WeatherCondition.RAINY || condition == WeatherCondition.THUNDERSTORM
+        val isSleet = condition == WeatherCondition.SLEET
+        val isHail = condition == WeatherCondition.HAIL
+        val isFrosty = (tempC <= 0 || isSleet) && !isSnowy
+        val isRainy = isDrizzle || isLightRain || isSleet || isHail || condition == WeatherCondition.RAINY || condition == WeatherCondition.THUNDERSTORM
 
         // 1. Multi-stop atmospheric sky gradient
         drawRect(
@@ -196,16 +201,24 @@ fun IllustratedLandscapeCanvas(
             size = size,
         )
 
-        // 2. Celestial elements (stars, moon, sun, sunbeams, golden saddle sun, storm lightning)
+        // 2. Celestial elements (stars, aurora, moon, sun, sunbeams, golden saddle sun, storm lightning)
         if (effectiveNight && condition != WeatherCondition.GOLDEN_HOUR && condition != WeatherCondition.SUNNY) {
+            if (condition == WeatherCondition.CLEAR_NIGHT || condition == WeatherCondition.SNOWY) {
+                val monthNow = java.time.LocalDate.now().monthValue
+                if (isSnowy || monthNow == 12 || monthNow == 1 || monthNow == 2) {
+                    drawWinterAurora(w, h, drift, twinkle)
+                }
+            }
             val starAlphaMult = when (condition) {
                 WeatherCondition.CLEAR_NIGHT -> 1.0f
+                WeatherCondition.PARTLY_CLOUDY -> 0.78f
                 WeatherCondition.MOSTLY_CLOUDY, WeatherCondition.SNOWY -> 0.55f
-                WeatherCondition.FOGGY, WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> 0.25f
+                WeatherCondition.OVERCAST, WeatherCondition.HEAVY_SNOW -> 0.14f
+                WeatherCondition.FOGGY, WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.SLEET -> 0.25f
                 else -> 0.15f
             }
             drawStarfield(w, h * 0.56f, twinkle, starAlphaMult)
-            if (condition != WeatherCondition.THUNDERSTORM) {
+            if (condition != WeatherCondition.THUNDERSTORM && condition != WeatherCondition.HAIL && condition != WeatherCondition.OVERCAST) {
                 val moonX = if (condition == WeatherCondition.FOGGY) {
                     w * 0.56f
                 } else {
@@ -240,7 +253,20 @@ fun IllustratedLandscapeCanvas(
             }
             WeatherCondition.GOLDEN_HOUR -> {
                 val sunsetX = w * (0.44f + daylightProgress.coerceIn(0f, 1f) * 0.12f)
-                drawSunWithHalo(Offset(sunsetX, h * 0.55f), w * 0.105f, palette.celestialGlow)
+                val sunsetCenter = Offset(sunsetX, h * 0.55f)
+                drawSunbeams(sunsetCenter, w, h)
+                drawSunWithHalo(sunsetCenter, w * 0.105f, palette.celestialGlow)
+                drawGlidingBirds(w, h, drift)
+            }
+            WeatherCondition.PARTLY_CLOUDY -> {
+                if (!effectiveNight) {
+                    val sunProg = daylightProgress.coerceIn(0.06f, 0.94f)
+                    val sunCenter = Offset(
+                        x = w * (0.14f + sunProg * 0.72f),
+                        y = h * (0.40f - sin(sunProg * PI).toFloat() * 0.23f),
+                    )
+                    drawSunWithHalo(sunCenter, w * 0.072f, palette.celestialGlow)
+                }
             }
             WeatherCondition.THUNDERSTORM -> {
                 activeLightningIntensity = drawRandomLightning(w, h, stormClock, palette.celestialGlow)
@@ -285,80 +311,112 @@ fun IllustratedLandscapeCanvas(
         if (condition != WeatherCondition.CLEAR_NIGHT) {
             translate(top = -p * h * 0.02f) {
                 val cloudAlpha = when {
+                    effectiveNight && condition == WeatherCondition.OVERCAST -> 0.68f
                     effectiveNight && condition == WeatherCondition.MOSTLY_CLOUDY -> 0.54f
+                    effectiveNight && condition == WeatherCondition.PARTLY_CLOUDY -> 0.40f
                     effectiveNight -> 0.36f
                     condition == WeatherCondition.SUNNY -> 0.24f
+                    condition == WeatherCondition.PARTLY_CLOUDY -> 0.58f
                     condition == WeatherCondition.GOLDEN_HOUR -> 0.30f
                     condition == WeatherCondition.MOSTLY_CLOUDY -> 0.72f
-                    condition == WeatherCondition.THUNDERSTORM -> 0.54f
-                    else -> 0.45f
+                    condition == WeatherCondition.OVERCAST -> 0.84f
+                    condition == WeatherCondition.THUNDERSTORM || isHail -> 0.60f
+                    else -> 0.48f
                 }
                 val cloudColor = when {
                     effectiveNight && condition == WeatherCondition.FOGGY -> Color(0xFF6B8096)
+                    effectiveNight && condition == WeatherCondition.OVERCAST -> Color(0xFF334459)
                     effectiveNight && condition == WeatherCondition.MOSTLY_CLOUDY -> Color(0xFF395074)
                     effectiveNight -> Color(0xFF2C4166)
                     condition == WeatherCondition.GOLDEN_HOUR -> Color(0xFFFFD8B0)
-                    condition == WeatherCondition.THUNDERSTORM -> Color(0xFF3A4C70)
+                    condition == WeatherCondition.THUNDERSTORM || isHail -> Color(0xFF3A4C70)
+                    condition == WeatherCondition.OVERCAST -> Color(0xFFD5DFE6)
                     condition == WeatherCondition.MOSTLY_CLOUDY -> Color(0xFFF0F5FA)
                     condition == WeatherCondition.DRIZZLE -> Color(0xFFD6E3EE)
-                    condition == WeatherCondition.LIGHT_RAIN -> Color(0xFFCEE0EE)
+                    condition == WeatherCondition.LIGHT_RAIN || isSleet -> Color(0xFFCEE0EE)
                     condition == WeatherCondition.RAINY -> Color(0xFFC5D7E8)
                     else -> Color.White
                 }
                 val cloudSpan = w * 1.6f
                 val cloudOffset = w * 0.30f
 
-                if (condition == WeatherCondition.MOSTLY_CLOUDY) {
+                if (condition == WeatherCondition.MOSTLY_CLOUDY || condition == WeatherCondition.OVERCAST) {
+                    val isOvercast = condition == WeatherCondition.OVERCAST
                     // Soft atmospheric overcast veil across the upper sky
-                    val veilColor = if (effectiveNight) Color(0xFF1F304D) else Color(0xFFD9E6F2)
+                    val veilColor = when {
+                        effectiveNight && isOvercast -> Color(0xFF1A2433)
+                        effectiveNight -> Color(0xFF1F304D)
+                        isOvercast -> Color(0xFFB4C2CC)
+                        else -> Color(0xFFD9E6F2)
+                    }
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                veilColor.copy(alpha = if (effectiveNight) 0.24f else 0.22f),
-                                veilColor.copy(alpha = if (effectiveNight) 0.12f else 0.10f),
+                                veilColor.copy(alpha = if (isOvercast) 0.52f else if (effectiveNight) 0.24f else 0.22f),
+                                veilColor.copy(alpha = if (isOvercast) 0.30f else if (effectiveNight) 0.12f else 0.10f),
                                 Color.Transparent,
                             ),
                             startY = 0f,
-                            endY = h * 0.46f,
+                            endY = h * if (isOvercast) 0.56f else 0.46f,
                         ),
-                        size = Size(w, h * 0.46f),
+                        size = Size(w, h * if (isOvercast) 0.56f else 0.46f),
                     )
 
                     // Back high-altitude cloud deck (wider, softer, cooler-shaded)
-                    val backColor = if (effectiveNight) Color(0xFF273B5B) else Color(0xFFC7D8E8)
+                    val backColor = when {
+                        effectiveNight && isOvercast -> Color(0xFF233042)
+                        effectiveNight -> Color(0xFF273B5B)
+                        isOvercast -> Color(0xFFA9B7C2)
+                        else -> Color(0xFFC7D8E8)
+                    }
                     val backSpan = w * 1.85f
                     val backOffset = w * 0.42f
                     val backClouds = listOf(
-                        Triple(0.08f, 0.11f, 0.36f),
-                        Triple(0.46f, 0.16f, 0.40f),
-                        Triple(0.84f, 0.10f, 0.34f),
-                        Triple(1.22f, 0.22f, 0.38f),
-                        Triple(1.56f, 0.15f, 0.35f),
+                        Triple(0.08f, 0.11f, 0.38f),
+                        Triple(0.46f, 0.16f, 0.42f),
+                        Triple(0.84f, 0.10f, 0.36f),
+                        Triple(1.22f, 0.22f, 0.40f),
+                        Triple(1.56f, 0.15f, 0.37f),
                     )
                     backClouds.forEach { (xFrac, yFrac, scaleFrac) ->
                         drawCloudCluster(
                             centerX = ((w * xFrac + drift * backSpan) % backSpan) - backOffset,
                             centerY = h * yFrac,
                             scale = w * scaleFrac,
-                            color = backColor.copy(alpha = cloudAlpha * 0.68f),
+                            color = backColor.copy(alpha = (cloudAlpha * if (isOvercast) 0.85f else 0.68f).coerceAtMost(0.92f)),
                         )
                     }
 
                     // Mid & foreground layered drifting clouds
                     val frontClouds = listOf(
                         Triple(0.18f, 0.20f, 0.30f),
-                        Triple(0.56f, 0.13f, 0.25f),
+                        Triple(0.56f, 0.13f, 0.27f),
                         Triple(0.92f, 0.29f, 0.33f),
-                        Triple(1.28f, 0.19f, 0.27f),
-                        Triple(0.36f, 0.34f, 0.26f),
+                        Triple(1.28f, 0.19f, 0.29f),
+                        Triple(0.36f, 0.34f, 0.27f),
                     )
                     frontClouds.forEachIndexed { idx, (xFrac, yFrac, scaleFrac) ->
-                        val alphaMul = if (idx % 2 == 0) 1.0f else 0.84f
+                        val alphaMul = if (idx % 2 == 0) 1.0f else 0.86f
                         drawCloudCluster(
                             centerX = ((w * xFrac + drift * cloudSpan) % cloudSpan) - cloudOffset,
                             centerY = h * yFrac,
                             scale = w * scaleFrac,
-                            color = cloudColor.copy(alpha = (cloudAlpha * alphaMul).coerceAtMost(0.86f)),
+                            color = cloudColor.copy(alpha = (cloudAlpha * alphaMul).coerceAtMost(0.90f)),
+                        )
+                    }
+                } else if (condition == WeatherCondition.PARTLY_CLOUDY) {
+                    val partlyClouds = listOf(
+                        Triple(0.20f, 0.20f, 0.26f),
+                        Triple(0.76f, 0.14f, 0.22f),
+                        Triple(1.18f, 0.30f, 0.29f),
+                        Triple(0.52f, 0.33f, 0.21f),
+                    )
+                    partlyClouds.forEachIndexed { idx, (xFrac, yFrac, scaleFrac) ->
+                        drawCloudCluster(
+                            centerX = ((w * xFrac + drift * cloudSpan) % cloudSpan) - cloudOffset,
+                            centerY = h * yFrac,
+                            scale = w * scaleFrac,
+                            color = cloudColor.copy(alpha = cloudAlpha * if (idx % 2 == 0) 1f else 0.82f),
                         )
                     }
                 } else {
@@ -388,7 +446,41 @@ fun IllustratedLandscapeCanvas(
 
         // 4. Unified Twin Alpine Mountain Peaks (far depth plane)
         translate(top = -p * h * 0.045f) {
-            drawTwinMountains(w, h, palette, isSnowy, condition == WeatherCondition.GOLDEN_HOUR)
+            drawTwinMountains(
+                w = w,
+                h = h,
+                palette = palette,
+                isSnowy = isSnowy,
+                isGoldenHour = condition == WeatherCondition.GOLDEN_HOUR,
+                effectiveNight = effectiveNight,
+            )
+
+            // Soft atmospheric valley mist nestled between the distant peaks and foreground hills
+            val valleyMistColor = when {
+                condition == WeatherCondition.GOLDEN_HOUR -> Color(0xFFFFD8A8)
+                effectiveNight -> Color(0xFF3E5E8A)
+                isRainy || condition == WeatherCondition.THUNDERSTORM -> Color(0xFFA8C2D8)
+                else -> Color(0xFFE6F3FC)
+            }
+            val valleyMistAlpha = when {
+                condition == WeatherCondition.FOGGY -> 0.34f
+                isRainy || condition == WeatherCondition.THUNDERSTORM -> 0.24f
+                effectiveNight -> 0.16f
+                else -> 0.20f
+            }
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        valleyMistColor.copy(alpha = valleyMistAlpha),
+                        Color.Transparent,
+                    ),
+                    startY = h * 0.54f,
+                    endY = h * 0.75f,
+                ),
+                topLeft = Offset(0f, h * 0.54f),
+                size = Size(w, h * 0.21f),
+            )
         }
 
         // 5–11. Entire Valley Floor (mid hills, near banks, river, cabin, smoke, pines & foreground meadow)
@@ -430,17 +522,47 @@ fun IllustratedLandscapeCanvas(
                 )
             }
 
-            // 7. Unified Winding S-Curve Valley River (rain ripples, storm flash & clipped interactive water ripple)
+            // 7. Unified Winding S-Curve Valley River (rain ripples, frost rim, storm flash & clipped interactive water ripple)
             drawValleyRiver(
                 w = w,
                 h = h,
                 condition = condition,
                 effectiveNight = effectiveNight,
+                isFrosty = isFrosty || isSnowy,
                 particlePhase = particlePhase,
                 lightningIntensity = activeLightningIntensity,
                 interactiveRippleCenter = if (tapP < 0.99f && lastTapKind == 2) Offset(w * lastTapPoint.x, h * lastTapPoint.y) else null,
                 interactiveRippleProgress = tapP,
             )
+
+            // Subtle misty rain-spray over the hills during heavier rain or storms
+            if (condition == WeatherCondition.RAINY || condition == WeatherCondition.THUNDERSTORM) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0xFFC8DEF0).copy(alpha = if (effectiveNight) 0.09f else 0.14f),
+                            Color.Transparent,
+                        ),
+                        startY = h * 0.62f,
+                        endY = h * 0.80f,
+                    ),
+                    topLeft = Offset(0f, h * 0.62f),
+                    size = Size(w, h * 0.18f),
+                )
+            }
+
+            // Soft snowdrifts banked along the meadow & cabin base when snowy
+            if (isSnowy) {
+                val driftColor = if (effectiveNight) Color(0x448EB3D6) else Color(0x99FFFFFF)
+                drawOval(driftColor, Offset(w * 0.65f, h * 0.745f), Size(w * 0.26f, h * 0.045f))
+                drawOval(driftColor, Offset(w * 0.02f, h * 0.735f), Size(w * 0.24f, h * 0.040f))
+            }
+
+            // Gentle drifting meadow fireflies on calm clear nights
+            if (effectiveNight && !isSnowy && (condition == WeatherCondition.CLEAR_NIGHT || condition == WeatherCondition.MOSTLY_CLOUDY)) {
+                drawMeadowFireflies(w, h, drift, twinkle)
+            }
 
             // 8. Animated Rising Chimney Smoke (night themes only, reacts to live wind speed & direction)
             val windFactor = ((windKmh - 8f) / 42f).coerceIn(0f, 1f)
@@ -465,8 +587,10 @@ fun IllustratedLandscapeCanvas(
             val defaultLitWindows = effectiveNight ||
                 condition == WeatherCondition.GOLDEN_HOUR ||
                 condition == WeatherCondition.THUNDERSTORM ||
+                condition == WeatherCondition.HAIL ||
                 condition == WeatherCondition.RAINY ||
-                condition == WeatherCondition.SNOWY ||
+                condition == WeatherCondition.SLEET ||
+                isSnowy ||
                 condition == WeatherCondition.FOGGY
             val isCabinLit = cabinLightOverride ?: defaultLitWindows
             drawDetailedCabin(
@@ -476,6 +600,7 @@ fun IllustratedLandscapeCanvas(
                 isDay = !effectiveNight,
                 litWindows = isCabinLit,
                 snowy = isSnowy,
+                frosted = isFrosty,
                 windowGlow = palette.windowGlow,
             )
 
@@ -493,6 +618,11 @@ fun IllustratedLandscapeCanvas(
                 )
             }
 
+            // Subtle twinkling frost crystals across the chilled meadow
+            if (isFrosty) {
+                drawFrostSheen(w, h, twinkle, isNight = effectiveNight)
+            }
+
             // 10. Unified Pine Tree Clusters (sways naturally with live wind speed & storms)
             val effectiveWind = if (condition == WeatherCondition.THUNDERSTORM) maxOf(windFactor, 0.85f) else windFactor
             val windLean = if (effectiveWind > 0.12f) {
@@ -501,12 +631,12 @@ fun IllustratedLandscapeCanvas(
                 0f
             }
             val pineColor = palette.treeSilhouette
-            drawPineTree(w * 0.06f, h * 0.765f, w * 0.038f, h * 0.115f, pineColor, isSnowy, windLean)
-            drawPineTree(w * 0.115f, h * 0.752f, w * 0.030f, h * 0.092f, pineColor.copy(alpha = 0.88f), isSnowy, windLean)
-            drawPineTree(w * 0.165f, h * 0.742f, w * 0.023f, h * 0.072f, pineColor.copy(alpha = 0.78f), isSnowy, windLean)
-            drawPineTree(w * 0.885f, h * 0.752f, w * 0.034f, h * 0.098f, pineColor, isSnowy, windLean)
-            drawPineTree(w * 0.935f, h * 0.762f, w * 0.036f, h * 0.108f, pineColor, isSnowy, windLean)
-            drawPineTree(w * 0.655f, h * 0.742f, w * 0.022f, h * 0.065f, pineColor.copy(alpha = 0.76f), isSnowy, windLean)
+            drawPineTree(w * 0.06f, h * 0.765f, w * 0.038f, h * 0.115f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.115f, h * 0.752f, w * 0.030f, h * 0.092f, pineColor.copy(alpha = 0.88f), isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.165f, h * 0.742f, w * 0.023f, h * 0.072f, pineColor.copy(alpha = 0.78f), isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.885f, h * 0.752f, w * 0.034f, h * 0.098f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.935f, h * 0.762f, w * 0.036f, h * 0.108f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.655f, h * 0.742f, w * 0.022f, h * 0.065f, pineColor.copy(alpha = 0.76f), isSnowy, windLean, isFrosty)
 
             // 11. Foreground meadow blending seamlessly into lower card backdrop
             val fgTopColor = if (isSnowy && isDay) Color(0xFFD5E6F5) else palette.foregroundHill
@@ -528,20 +658,29 @@ fun IllustratedLandscapeCanvas(
                 ),
             )
 
-            // Tiny wildflowers on foreground right hill during Sunny Day
-            if (condition == WeatherCondition.SUNNY) {
+            // Tiny wildflowers on foreground right hill during Sunny / Partly Cloudy Day
+            if (!effectiveNight && (condition == WeatherCondition.SUNNY || condition == WeatherCondition.PARTLY_CLOUDY)) {
                 drawWildflowers(w, h)
             }
         }
 
-        // 12. Dynamic weather overlays (drizzle mist, light/steady/heavy rain, snow, or valley fog)
+        // 12. Dynamic weather overlays (drizzle mist, rain, sleet, hail, snow, blizzard, fog, or windy gusts)
+        val overlayWindSign = if (windDirectionDeg in 0..179) -1f else 1f
         when {
             isDrizzle -> drawDrizzleMist(w, h, particlePhase, drift, isNight = effectiveNight)
             isLightRain -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 0)
+            isSleet -> drawSleetMix(w, h * 0.90f, particlePhase)
             condition == WeatherCondition.RAINY -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 1)
             condition == WeatherCondition.THUNDERSTORM -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 2)
+            isHail -> drawHailstorm(w, h * 0.90f, particlePhase)
+            isHeavySnow -> drawHeavySnowBlizzard(w, h * 0.90f, particlePhase, overlayWindSign)
             isSnowy -> drawSnowflakes(w, h * 0.90f, particlePhase)
             condition == WeatherCondition.FOGGY -> drawFogLayers(w, h, drift, isNight = effectiveNight)
+        }
+
+        // Automatic windy gusts ribbons & drifting leaves on strong windy days
+        if (windKmh >= 30f && !isHeavySnow && condition != WeatherCondition.FOGGY) {
+            drawWindyGusts(w, h, particlePhase, drift, overlayWindSign, isNight = effectiveNight)
         }
 
         // 13. Seasonal atmospheric foreground particles
@@ -578,6 +717,7 @@ private fun DrawScope.drawTwinMountains(
     palette: WeatherPalette,
     isSnowy: Boolean,
     isGoldenHour: Boolean,
+    effectiveNight: Boolean = false,
 ) {
     // Soft distant misty ridge visible through the central valley pass
     val distantRidge = Path().apply {
@@ -618,9 +758,31 @@ private fun DrawScope.drawTwinMountains(
         lineTo(w * 0.57f, h * 0.645f)
         close()
     }
-    val facetTint = if (isGoldenHour) Color(0x40FFD2A6) else Color(0x28FFFFFF)
+    val facetTint = when {
+        isGoldenHour -> Color(0x4DFFCA99)
+        isSnowy && !effectiveNight -> Color(0x3CDCF0FF)
+        effectiveNight -> Color(0x24A8CCFF)
+        else -> Color(0x28FFFFFF)
+    }
     drawPath(leftFacet, color = facetTint)
     drawPath(rightFacet, color = facetTint)
+
+    // Delicate sunlit / moonlit ridge crest highlight along the twin peaks
+    val ridgeColor = when {
+        isGoldenHour -> Color(0x88FFD9A6)
+        effectiveNight -> Color(0x38DCEBFF)
+        isSnowy -> Color(0x66FFFFFF)
+        else -> Color(0x33FFFFFF)
+    }
+    val ridgeLine = Path().apply {
+        moveTo(0f, h * 0.61f)
+        lineTo(w * 0.19f, h * 0.49f)
+        lineTo(w * 0.43f, h * 0.645f)
+        quadraticTo(w * 0.50f, h * 0.682f, w * 0.57f, h * 0.645f)
+        lineTo(w * 0.80f, h * 0.48f)
+        lineTo(w, h * 0.58f)
+    }
+    drawPath(ridgeLine, color = ridgeColor, style = Stroke(width = 2.2f, cap = StrokeCap.Round))
 
     val capAlpha = if (isSnowy) 0.92f else 0.52f
     val leftCap = Path().apply {
@@ -649,6 +811,7 @@ private fun DrawScope.drawValleyRiver(
     h: Float,
     condition: WeatherCondition,
     effectiveNight: Boolean,
+    isFrosty: Boolean = false,
     particlePhase: Float,
     lightningIntensity: Float,
     interactiveRippleCenter: Offset? = null,
@@ -666,12 +829,12 @@ private fun DrawScope.drawValleyRiver(
 
     val (waterTop, waterBottom) = when {
         condition == WeatherCondition.GOLDEN_HOUR -> Color(0xFFFFD085) to Color(0xFFD96B78)
-        condition == WeatherCondition.SNOWY && !effectiveNight -> Color(0xFFA8D8F0) to Color(0xFF6BA8CC)
-        condition == WeatherCondition.SNOWY -> Color(0xFF395B82) to Color(0xFF213A5C)
+        (condition == WeatherCondition.SNOWY || condition == WeatherCondition.HEAVY_SNOW) && !effectiveNight -> Color(0xFFA8D8F0) to Color(0xFF6BA8CC)
+        condition == WeatherCondition.SNOWY || condition == WeatherCondition.HEAVY_SNOW -> Color(0xFF395B82) to Color(0xFF213A5C)
         condition == WeatherCondition.FOGGY && effectiveNight -> Color(0xFF3E5569) to Color(0xFF243545)
-        condition == WeatherCondition.FOGGY -> Color(0xFF9DB5C7) to Color(0xFF6B8599)
+        condition == WeatherCondition.FOGGY || condition == WeatherCondition.OVERCAST -> Color(0xFF9DB5C7) to Color(0xFF6B8599)
         effectiveNight -> Color(0xFF1F3B63) to Color(0xFF102240)
-        condition == WeatherCondition.DRIZZLE || condition == WeatherCondition.LIGHT_RAIN || condition == WeatherCondition.RAINY ->
+        condition == WeatherCondition.DRIZZLE || condition == WeatherCondition.LIGHT_RAIN || condition == WeatherCondition.RAINY || condition == WeatherCondition.SLEET || condition == WeatherCondition.HAIL ->
             Color(0xFF476D8A) to Color(0xFF2B4C69)
         else -> Color(0xFF5EE0FF) to Color(0xFF1F9AD6)
     }
@@ -685,7 +848,31 @@ private fun DrawScope.drawValleyRiver(
         ),
     )
 
-    if (condition == WeatherCondition.DRIZZLE || condition == WeatherCondition.LIGHT_RAIN || condition == WeatherCondition.RAINY || condition == WeatherCondition.THUNDERSTORM) {
+    // Crystalline frozen ice rim along the river banks when temperatures are freezing
+    if (isFrosty) {
+        drawPath(
+            path = riverPath,
+            color = if (effectiveNight) Color(0x66B8E6FF) else Color(0xA6E6F7FF),
+            style = Stroke(width = 3.2f, cap = StrokeCap.Round),
+        )
+    }
+
+    // Subtle warm amber cabin reflection near the right river bank at night, clipped to the river
+    if (effectiveNight) {
+        clipPath(riverPath) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x38FFB85C), Color.Transparent),
+                    center = Offset(w * 0.42f, h * 0.815f),
+                    radius = w * 0.16f,
+                ),
+                radius = w * 0.16f,
+                center = Offset(w * 0.42f, h * 0.815f),
+            )
+        }
+    }
+
+    if (condition == WeatherCondition.DRIZZLE || condition == WeatherCondition.LIGHT_RAIN || condition == WeatherCondition.RAINY || condition == WeatherCondition.SLEET || condition == WeatherCondition.HAIL || condition == WeatherCondition.THUNDERSTORM) {
         val ripples = listOf(
             Triple(0.28f, 0.785f, 0.0f),
             Triple(0.21f, 0.835f, 0.33f),
@@ -760,6 +947,7 @@ private fun DrawScope.drawDetailedCabin(
     isDay: Boolean,
     litWindows: Boolean,
     snowy: Boolean,
+    frosted: Boolean = false,
     windowGlow: Color,
 ) {
     val bodyW = scale * 1.45f
@@ -800,6 +988,19 @@ private fun DrawScope.drawDetailedCabin(
         close()
     }
     drawPath(roof, color = roofColor)
+    if (frosted && !snowy) {
+        drawPath(roof, color = Color(0x30CBEBFF))
+        val frostEaves = Path().apply {
+            moveTo(left - scale * 0.20f, top + scale * 0.05f)
+            lineTo(baseX, top - scale * 0.62f)
+            lineTo(left + bodyW + scale * 0.20f, top + scale * 0.05f)
+        }
+        drawPath(
+            path = frostEaves,
+            color = if (isDay) Color(0xBFDDF4FF) else Color(0x88B8E2FF),
+            style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
 
     if (snowy) {
         val roofSnow = Path().apply {
@@ -1090,6 +1291,7 @@ private fun DrawScope.drawStarfield(width: Float, maxHeight: Float, twinkle: Flo
 private fun DrawScope.drawCloudCluster(centerX: Float, centerY: Float, scale: Float, color: Color) {
     val left = centerX - scale * 0.62f
     val right = centerX + scale * 0.62f
+    val top = centerY - scale * 0.44f
     val bottom = centerY + scale * 0.24f
 
     val cloud = Path().apply {
@@ -1111,14 +1313,116 @@ private fun DrawScope.drawCloudCluster(centerX: Float, centerY: Float, scale: Fl
         )
         close()
     }
-    drawPath(
-        path = cloud,
-        brush = Brush.verticalGradient(
-            colors = listOf(color, color.copy(alpha = color.alpha * 0.55f)),
-            startY = centerY - scale * 0.44f,
-            endY = bottom,
-        ),
+    // Painted 3-stop body gradient + subtle sunlit top rim and soft underside depth shadow
+    val shadedBottom = Color(
+        red = (color.red * 0.78f).coerceIn(0f, 1f),
+        green = (color.green * 0.82f).coerceIn(0f, 1f),
+        blue = (color.blue * 0.88f).coerceIn(0f, 1f),
+        alpha = color.alpha * 0.68f,
     )
+    clipPath(cloud) {
+        drawPath(
+            path = cloud,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    color,
+                    color.copy(alpha = color.alpha * 0.86f),
+                    shadedBottom,
+                ),
+                startY = top,
+                endY = bottom,
+            ),
+        )
+        // Soft underside depth band
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, shadedBottom.copy(alpha = (color.alpha * 0.35f).coerceIn(0f, 0.32f))),
+                startY = bottom - scale * 0.14f,
+                endY = bottom,
+            ),
+            topLeft = Offset(left, bottom - scale * 0.14f),
+            size = Size(right - left, scale * 0.14f),
+        )
+    }
+    // Delicate lit top highlight rim
+    val topRim = Path().apply {
+        moveTo(left + scale * 0.22f, centerY - scale * 0.12f)
+        cubicTo(
+            centerX - scale * 0.28f, centerY - scale * 0.42f,
+            centerX + scale * 0.16f, centerY - scale * 0.46f,
+            centerX + scale * 0.26f, centerY - scale * 0.14f,
+        )
+    }
+    drawPath(
+        path = topRim,
+        color = Color.White.copy(alpha = (color.alpha * 0.34f).coerceIn(0f, 0.36f)),
+        style = Stroke(width = 2.0f, cap = StrokeCap.Round),
+    )
+}
+
+private fun DrawScope.drawWinterAurora(w: Float, h: Float, drift: Float, twinkle: Float) {
+    val sway = sin(drift * 2.0 * PI).toFloat() * w * 0.06f
+    val pulse = 0.65f + 0.35f * sin(twinkle * PI).toFloat()
+    val ribbon1 = Path().apply {
+        moveTo(-w * 0.05f, h * 0.18f)
+        cubicTo(
+            w * 0.28f + sway, h * 0.08f,
+            w * 0.62f - sway, h * 0.24f,
+            w * 1.05f, h * 0.12f,
+        )
+    }
+    val ribbon2 = Path().apply {
+        moveTo(-w * 0.05f, h * 0.25f)
+        cubicTo(
+            w * 0.35f - sway, h * 0.16f,
+            w * 0.68f + sway, h * 0.29f,
+            w * 1.05f, h * 0.19f,
+        )
+    }
+    drawPath(
+        path = ribbon1,
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color.Transparent,
+                Color(0xFF4ADE80).copy(alpha = 0.13f * pulse),
+                Color(0xFF38BDF8).copy(alpha = 0.14f * pulse),
+                Color(0xFFA855F7).copy(alpha = 0.10f * pulse),
+                Color.Transparent,
+            )
+        ),
+        style = Stroke(width = h * 0.065f, cap = StrokeCap.Round),
+    )
+    drawPath(
+        path = ribbon2,
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color.Transparent,
+                Color(0xFF34D399).copy(alpha = 0.09f * pulse),
+                Color(0xFF818CF8).copy(alpha = 0.09f * pulse),
+                Color.Transparent,
+            )
+        ),
+        style = Stroke(width = h * 0.048f, cap = StrokeCap.Round),
+    )
+}
+
+private fun DrawScope.drawMeadowFireflies(w: Float, h: Float, drift: Float, twinkle: Float) {
+    val spots = listOf(
+        Triple(0.14f, 0.78f, 0.0f),
+        Triple(0.26f, 0.83f, 0.18f),
+        Triple(0.47f, 0.76f, 0.36f),
+        Triple(0.58f, 0.81f, 0.54f),
+        Triple(0.66f, 0.77f, 0.72f),
+        Triple(0.86f, 0.80f, 0.88f),
+    )
+    spots.forEachIndexed { idx, (fx, fy, offset) ->
+        val glow = sin((twinkle + offset) * PI).toFloat().let { it * it }
+        val dx = sin((drift * 2.0 + idx * 0.4) * PI).toFloat() * w * 0.018f
+        val dy = cos((drift * 2.0 + idx * 0.6) * PI).toFloat() * h * 0.012f
+        val pos = Offset(w * fx + dx, h * fy + dy)
+        drawCircle(Color(0xFFFFE57F).copy(alpha = 0.28f * glow), radius = 8.5f, center = pos)
+        drawCircle(Color(0xFFFFF59D).copy(alpha = 0.85f * glow), radius = 2.4f, center = pos)
+    }
 }
 
 private fun DrawScope.drawPineTree(
@@ -1129,6 +1433,7 @@ private fun DrawScope.drawPineTree(
     color: Color,
     snowy: Boolean = false,
     windLean: Float = 0f,
+    frosted: Boolean = false,
 ) {
     val tipX = baseX + windLean
     val tree = Path().apply {
@@ -1171,6 +1476,36 @@ private fun DrawScope.drawPineTree(
         }
         drawPath(midSnowLeft, color = Color(0xE0F2F8FF))
         drawPath(midSnowRight, color = Color(0xE0F2F8FF))
+    } else if (frosted) {
+        // Visible but soft silvery-blue frost dusting on pine tips & upper edges (distinct from heavy white snow)
+        val tipFrost = Path().apply {
+            moveTo(tipX, baseY - height)
+            lineTo(baseX - halfWidth * 0.36f + windLean * 0.72f, baseY - height * 0.74f)
+            quadraticTo(baseX + windLean * 0.68f, baseY - height * 0.70f, baseX + halfWidth * 0.36f + windLean * 0.72f, baseY - height * 0.74f)
+            close()
+        }
+        drawPath(tipFrost, color = Color(0x6ED4EEFF))
+
+        val frostRim = Path().apply {
+            moveTo(baseX - halfWidth * 0.65f + windLean * 0.55f, baseY - height * 0.52f)
+            lineTo(tipX, baseY - height)
+            lineTo(baseX + halfWidth * 0.65f + windLean * 0.55f, baseY - height * 0.52f)
+        }
+        drawPath(
+            path = frostRim,
+            color = Color(0x88CBEBFF),
+            style = Stroke(width = 3.0f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        val lowerFrostLeft = Path().apply {
+            moveTo(baseX - halfWidth * 0.32f + windLean * 0.55f, baseY - height * 0.52f)
+            lineTo(baseX - halfWidth + windLean * 0.15f, baseY - height * 0.12f)
+        }
+        val lowerFrostRight = Path().apply {
+            moveTo(baseX + halfWidth * 0.32f + windLean * 0.55f, baseY - height * 0.52f)
+            lineTo(baseX + halfWidth + windLean * 0.15f, baseY - height * 0.12f)
+        }
+        drawPath(lowerFrostLeft, color = Color(0x6ECBEBFF), style = Stroke(width = 2.4f, cap = StrokeCap.Round))
+        drawPath(lowerFrostRight, color = Color(0x6ECBEBFF), style = Stroke(width = 2.4f, cap = StrokeCap.Round))
     }
 }
 
@@ -3085,5 +3420,156 @@ private fun DrawScope.drawInteractiveWaterRipple(
             size = Size(rx * 2f, ry * 2f),
             style = Stroke(width = 1.8f * (1f - rp * 0.5f)),
         )
+    }
+}
+
+private fun hash01(seed: Int): Float {
+    val v = sin(seed * 12.9898 + 78.233) * 43758.5453
+    return (v - kotlin.math.floor(v)).toFloat()
+}
+
+private fun DrawScope.drawSleetMix(width: Float, maxHeight: Float, phase: Float) {
+    // Organic randomized mix of icy rain streaks and white sleet pellets (integer speeds = seamless loop)
+    for (i in 0 until 34) {
+        val baseX = hash01(i * 17 + 3) * width
+        val yOffset = hash01(i * 31 + 11)
+        val intSpeed = if (hash01(i * 43 + 5) > 0.45f) 2f else 1f
+        val yProgress = (phase * intSpeed + yOffset) % 1f
+        val y = yProgress * maxHeight
+        val sway = (hash01(i * 59 + 7) - 0.5f) * 14f
+        val x = (baseX - yProgress * 22f + sway + width * 2f) % width
+        val isPellet = hash01(i * 23 + 19) > 0.46f
+        if (!isPellet) {
+            val len = 12f + hash01(i * 67 + 2) * 10f
+            drawLine(
+                color = Color(0x99C4E8FF).copy(alpha = 0.45f + hash01(i * 71) * 0.35f),
+                start = Offset(x, y),
+                end = Offset(x - len * 0.28f, y + len),
+                strokeWidth = 1.2f + hash01(i * 73) * 0.6f,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            val r = 1.8f + hash01(i * 79 + 1) * 1.5f
+            drawCircle(
+                color = Color(0xE6F0F9FF).copy(alpha = 0.65f + hash01(i * 83) * 0.30f),
+                radius = r,
+                center = Offset(x, y),
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawHailstorm(width: Float, maxHeight: Float, phase: Float) {
+    // Organic randomized icy hailstones with subtle angled fall (integer speeds = seamless loop, no lightning)
+    for (i in 0 until 38) {
+        val baseX = hash01(i * 29 + 7) * width
+        val yOffset = hash01(i * 41 + 13)
+        val intSpeed = if (hash01(i * 53 + 2) > 0.4f) 3f else 2f
+        val yProgress = (phase * intSpeed + yOffset) % 1f
+        val y = yProgress * maxHeight
+        val slant = 24f + hash01(i * 61 + 9) * 18f
+        val x = (baseX - yProgress * slant + width * 2f) % width
+        val pos = Offset(x, y)
+        val r = 2.0f + hash01(i * 89 + 4) * 2.2f
+        val alpha = 0.65f + hash01(i * 97 + 6) * 0.30f
+        drawCircle(color = Color(0x8890E0FF).copy(alpha = alpha * 0.6f), radius = r * 1.45f, center = pos)
+        drawCircle(color = Color.White.copy(alpha = alpha), radius = r, center = pos)
+    }
+}
+
+private fun DrawScope.drawHeavySnowBlizzard(width: Float, maxHeight: Float, phase: Float, windSign: Float) {
+    // Soft blowing snow haze + dense randomized wind-driven snowfall (integer speeds = zero loop seam)
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0x18FFFFFF), Color(0x28E8F4FF), Color.Transparent),
+            startY = 0f,
+            endY = maxHeight,
+        ),
+        size = Size(width, maxHeight),
+    )
+    for (i in 0 until 64) {
+        val baseX = hash01(i * 19 + 5) * width
+        val yOffset = hash01(i * 37 + 17)
+        // Integer speed multipliers guarantee continuous wrap across phase 1.0 -> 0.0
+        val intSpeed = if (hash01(i * 47 + 3) > 0.55f) 2f else 1f
+        val yProgress = (phase * intSpeed + yOffset) % 1f
+        val y = yProgress * maxHeight
+        val windDrift = (0.28f + hash01(i * 59 + 8) * 0.22f) * width * windSign
+        val flutter = sin((yProgress * 2.0 + hash01(i * 71)) * PI).toFloat() * 10f
+        val x = (baseX + yProgress * windDrift + flutter + width * 4f) % width
+        val radius = 1.6f + hash01(i * 83 + 2) * 2.8f
+        val alpha = 0.42f + hash01(i * 97 + 1) * 0.50f
+        drawCircle(
+            color = Color.White.copy(alpha = alpha),
+            radius = radius,
+            center = Offset(x, y),
+        )
+    }
+}
+
+private fun DrawScope.drawWindyGusts(
+    w: Float,
+    h: Float,
+    particlePhase: Float,
+    drift: Float,
+    windSign: Float,
+    isNight: Boolean,
+) {
+    val streakColor = if (isNight) Color(0x30C7E2FF) else Color(0x3DFFFFFF)
+    val streakYs = listOf(0.46f, 0.58f, 0.68f, 0.78f)
+    streakYs.forEachIndexed { idx, yFrac ->
+        val t = (particlePhase + idx * 0.27f) % 1f
+        val span = w * 1.4f
+        val headX = if (windSign > 0f) t * span - w * 0.2f else w * 1.2f - t * span
+        val len = w * (0.14f + (idx % 2) * 0.06f) * windSign
+        val y = h * yFrac
+        val ribbon = Path().apply {
+            moveTo(headX - len, y + 4f)
+            quadraticTo(headX - len * 0.45f, y - 7f, headX, y)
+        }
+        val fade = sin(t * PI).toFloat().coerceIn(0f, 1f)
+        drawPath(
+            path = ribbon,
+            color = streakColor.copy(alpha = streakColor.alpha * fade),
+            style = Stroke(width = 2.0f, cap = StrokeCap.Round),
+        )
+    }
+
+    // Subtle wind-swept leaves tumbling across the valley
+    val leafColor = if (isNight) Color(0x88396356) else Color(0xB858A866)
+    for (i in 0 until 7) {
+        val t = (drift * 3f + hash01(i * 31 + 7)) % 1f
+        val lx = if (windSign > 0f) t * w * 1.15f - w * 0.08f else w * 1.08f - t * w * 1.15f
+        val ly = h * (0.64f + (i % 4) * 0.055f) + sin((t * 6.0 + i) * PI).toFloat() * 10f
+        val fade = sin(t * PI).toFloat().coerceIn(0f, 1f)
+        drawOval(
+            color = leafColor.copy(alpha = leafColor.alpha * fade),
+            topLeft = Offset(lx - 4.5f, ly - 2.2f),
+            size = Size(9f, 4.4f),
+        )
+    }
+}
+
+private fun DrawScope.drawFrostSheen(
+    w: Float,
+    h: Float,
+    twinkle: Float,
+    isNight: Boolean,
+) {
+    // Subtle twinkling frost crystal glints across the chilled meadow
+    val glints = listOf(
+        Triple(0.10f, 0.785f, 0.0f),
+        Triple(0.44f, 0.755f, 0.22f),
+        Triple(0.56f, 0.805f, 0.45f),
+        Triple(0.71f, 0.775f, 0.68f),
+        Triple(0.84f, 0.790f, 0.86f),
+    )
+    glints.forEach { (gx, gy, offset) ->
+        val sparkle = sin((twinkle + offset) * PI).toFloat().let { it * it }
+        val pos = Offset(w * gx, h * gy)
+        val arm = 3.2f + sparkle * 3.0f
+        val glintColor = Color(0xFFE6F7FF).copy(alpha = (0.30f + 0.65f * sparkle) * if (isNight) 0.75f else 1f)
+        drawLine(glintColor, Offset(pos.x - arm, pos.y), Offset(pos.x + arm, pos.y), strokeWidth = 1.2f, cap = StrokeCap.Round)
+        drawLine(glintColor, Offset(pos.x, pos.y - arm), Offset(pos.x, pos.y + arm), strokeWidth = 1.2f, cap = StrokeCap.Round)
     }
 }

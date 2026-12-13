@@ -64,7 +64,7 @@ fun WeatherCondition.toPalette(isDay: Boolean = true): WeatherPalette {
                 precipBarBottom = Color(0x442B71B5),
                 windowGlow = Color(0xFFFFD466),
             )
-            WeatherCondition.RAINY -> WeatherPalette(
+            WeatherCondition.RAINY, WeatherCondition.SLEET -> WeatherPalette(
                 skyTop = Color(0xFF0A1326),
                 skyMid = Color(0xFF152542),
                 skyHorizon = Color(0xFF233A5C),
@@ -102,7 +102,7 @@ fun WeatherCondition.toPalette(isDay: Boolean = true): WeatherPalette {
                 precipBarBottom = Color(0x4456728A),
                 windowGlow = Color(0xFFFFCF61),
             )
-            WeatherCondition.SNOWY -> WeatherPalette(
+            WeatherCondition.SNOWY, WeatherCondition.HEAVY_SNOW -> WeatherPalette(
                 skyTop = Color(0xFF0C1830),
                 skyMid = Color(0xFF1A2E52),
                 skyHorizon = Color(0xFF3A567D),
@@ -121,7 +121,7 @@ fun WeatherCondition.toPalette(isDay: Boolean = true): WeatherPalette {
                 precipBarBottom = Color(0x4474A8D6),
                 windowGlow = Color(0xFFFFD26E),
             )
-            WeatherCondition.THUNDERSTORM -> WeatherPalette(
+            WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> WeatherPalette(
                 skyTop = Color(0xFF080C1C),
                 skyMid = Color(0xFF141C38),
                 skyHorizon = Color(0xFF253459),
@@ -140,8 +140,27 @@ fun WeatherCondition.toPalette(isDay: Boolean = true): WeatherPalette {
                 precipBarBottom = Color(0x442264BA),
                 windowGlow = Color(0xFFFFC95C),
             )
+            WeatherCondition.OVERCAST -> WeatherPalette(
+                skyTop = Color(0xFF131B29),
+                skyMid = Color(0xFF202B3D),
+                skyHorizon = Color(0xFF364559),
+                celestialGlow = Color(0xFFC2D0E0),
+                farMountain = Color(0xFF1F2B3C),
+                midHill = Color(0xFF172433),
+                nearHill = Color(0xFF111C28),
+                foregroundHill = Color(0xFF0C1520),
+                treeSilhouette = Color(0xFF070D14),
+                lowerBackdropTop = Color(0xFF121D2D),
+                lowerBackdropBottom = Color(0xFF0A111C),
+                cardSurface = Color(0x52121D2E),
+                cardBorder = Color(0x38B8C9DB),
+                curveColor = Color(0xEBCAD8E8),
+                precipBarTop = Color(0xFF8CB4D8),
+                precipBarBottom = Color(0x4445688A),
+                windowGlow = Color(0xFFFFD466),
+            )
             else -> WeatherPalette(
-                // Night Mostly Cloudy & Clear Night
+                // Night Partly Cloudy, Mostly Cloudy & Clear Night
                 skyTop = Color(0xFF070D24),
                 skyMid = Color(0xFF13224A),
                 skyHorizon = Color(0xFF233C70),
@@ -164,6 +183,106 @@ fun WeatherCondition.toPalette(isDay: Boolean = true): WeatherPalette {
     }
 
     return when (this) {
+    WeatherCondition.PARTLY_CLOUDY -> WeatherPalette(
+        skyTop = Color(0xFF1C96E6),
+        skyMid = Color(0xFF47BDF5),
+        skyHorizon = Color(0xFFB5ECFA),
+        celestialGlow = Color(0xFFFFEE9C),
+        farMountain = Color(0xFF3E94BE),
+        midHill = Color(0xFF2E9674),
+        nearHill = Color(0xFF1F7E5B),
+        foregroundHill = Color(0xFF146550),
+        treeSilhouette = Color(0xFF0C4A3F),
+        lowerBackdropTop = Color(0xFF146C96),
+        lowerBackdropBottom = Color(0xFF0E52BA),
+        cardSurface = Color(0x380C4582),
+        cardBorder = Color(0x40FFFFFF),
+        curveColor = Color(0xF0FFF8E1),
+        precipBarTop = Color(0xFF85EAFF),
+        precipBarBottom = Color(0x443CB7FF),
+        windowGlow = Color(0xFFFFE494),
+    )
+
+    WeatherCondition.OVERCAST -> WeatherPalette(
+        skyTop = Color(0xFF5D6D7E),
+        skyMid = Color(0xFF7D8E9E),
+        skyHorizon = Color(0xFFB0BEC5),
+        celestialGlow = Color(0xFFE0E7EC),
+        farMountain = Color(0xFF66788A),
+        midHill = Color(0xFF4C686E),
+        nearHill = Color(0xFF37525A),
+        foregroundHill = Color(0xFF28404A),
+        treeSilhouette = Color(0xFF1A2D36),
+        lowerBackdropTop = Color(0xFF2F4452),
+        lowerBackdropBottom = Color(0xFF1F303D),
+        cardSurface = Color(0x4A1B2C38),
+        cardBorder = Color(0x3DD0DCE5),
+        curveColor = Color(0xEBE2ECF2),
+        precipBarTop = Color(0xFF9EC2DB),
+        precipBarBottom = Color(0x44537994),
+        windowGlow = Color(0xFFFFD670),
+    )
+
+    WeatherCondition.SLEET -> WeatherPalette(
+        skyTop = Color(0xFF445D78),
+        skyMid = Color(0xFF6683A1),
+        skyHorizon = Color(0xFFA9C3DB),
+        celestialGlow = Color(0xFFE6F3FF),
+        farMountain = Color(0xFF54718E),
+        midHill = Color(0xFF426778),
+        nearHill = Color(0xFF305366),
+        foregroundHill = Color(0xFF224054),
+        treeSilhouette = Color(0xFF142A3A),
+        lowerBackdropTop = Color(0xFF26455E),
+        lowerBackdropBottom = Color(0xFF172F45),
+        cardSurface = Color(0x4D163047),
+        cardBorder = Color(0x45CFE8FF),
+        curveColor = Color(0xF0DDF0FF),
+        precipBarTop = Color(0xFFA8E4FF),
+        precipBarBottom = Color(0x444C96C9),
+        windowGlow = Color(0xFFFFD466),
+    )
+
+    WeatherCondition.HEAVY_SNOW -> WeatherPalette(
+        skyTop = Color(0xFF6C92B8),
+        skyMid = Color(0xFF9ABCE0),
+        skyHorizon = Color(0xFFEAF5FF),
+        celestialGlow = Color(0xFFFFFFFF),
+        farMountain = Color(0xFF96B4D1),
+        midHill = Color(0xFF7EA2C4),
+        nearHill = Color(0xFF648CB3),
+        foregroundHill = Color(0xFF4E77A0),
+        treeSilhouette = Color(0xFF33577D),
+        lowerBackdropTop = Color(0xFF47729E),
+        lowerBackdropBottom = Color(0xFF315685),
+        cardSurface = Color(0x40224470),
+        cardBorder = Color(0x55FFFFFF),
+        curveColor = Color(0xFAFFFFFF),
+        precipBarTop = Color(0xFFEEF8FF),
+        precipBarBottom = Color(0x55A8D8FC),
+        windowGlow = Color(0xFFFFD275),
+    )
+
+    WeatherCondition.HAIL -> WeatherPalette(
+        skyTop = Color(0xFF232F4A),
+        skyMid = Color(0xFF3A4B6E),
+        skyHorizon = Color(0xFF677E9E),
+        celestialGlow = Color(0xFFB5ECFF),
+        farMountain = Color(0xFF324261),
+        midHill = Color(0xFF254557),
+        nearHill = Color(0xFF1A3547),
+        foregroundHill = Color(0xFF122738),
+        treeSilhouette = Color(0xFF0A1926),
+        lowerBackdropTop = Color(0xFF17314D),
+        lowerBackdropBottom = Color(0xFF0E213D),
+        cardSurface = Color(0x4D10223D),
+        cardBorder = Color(0x42B5E4FF),
+        curveColor = Color(0xF2C4F0FF),
+        precipBarTop = Color(0xFF9CEBFF),
+        precipBarBottom = Color(0x443B8BD6),
+        windowGlow = Color(0xFFFFCC60),
+    )
+
     WeatherCondition.MOSTLY_CLOUDY -> WeatherPalette(
         skyTop = Color(0xFF17A6E8),
         skyMid = Color(0xFF39C4F0),

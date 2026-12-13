@@ -188,14 +188,19 @@ enum class SeasonalEvent(val label: String, val category: HolidayCategory?) {
 
 @Serializable
 enum class WeatherCondition(val label: String, val shortLabel: String) {
-    MOSTLY_CLOUDY("Mostly Cloudy", "Cloudy"),
     SUNNY("Clear Sky", "Sunny"),
+    PARTLY_CLOUDY("Partly Cloudy", "Pt Cloudy"),
+    MOSTLY_CLOUDY("Mostly Cloudy", "Cloudy"),
+    OVERCAST("Overcast", "Overcast"),
     GOLDEN_HOUR("Golden Hour", "Sunset"),
     DRIZZLE("Drizzle", "Drizzle"),
     LIGHT_RAIN("Light Rain", "Lt Rain"),
     RAINY("Rain", "Rainy"),
+    SLEET("Sleet & Freezing Rain", "Sleet"),
     THUNDERSTORM("Thunderstorms", "Storm"),
+    HAIL("Hailstorm", "Hail"),
     SNOWY("Snow Flurries", "Snowy"),
+    HEAVY_SNOW("Heavy Snow", "Blizzard"),
     FOGGY("Foggy", "Fog"),
     CLEAR_NIGHT("Clear Night", "Night"),
 }

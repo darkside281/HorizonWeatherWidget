@@ -247,7 +247,21 @@ fun InteractiveRadarCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            var radarLoaded by remember { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var isAppInFocus by remember(lifecycleOwner) {
+                mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+            }
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> isAppInFocus = true
+                        Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isAppInFocus = false
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
 
             // Layer switcher pills (Radar / Rain / Wind / Clouds / Temp)
             Row(
@@ -268,10 +282,7 @@ fun InteractiveRadarCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .clickable {
-                                selectedLayer = key
-                                radarLoaded = true
-                            },
+                            .clickable { selectedLayer = key },
                     ) {
                         Box(
                             modifier = Modifier.padding(vertical = 5.dp),
@@ -298,45 +309,12 @@ fun InteractiveRadarCard(
                     .clip(RoundedCornerShape(18.dp))
                     .background(Color(0xFF0A1D38)),
             ) {
-                if (isPreview || !radarLoaded) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(enabled = !isPreview) { radarLoaded = true },
-                    ) {
-                        RadarPreviewPlaceholder(
-                            locationName = snapshot.locationName,
-                            accent = palette.precipBarTop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        if (!isPreview) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xCC0A1D38),
-                                border = BorderStroke(1.dp, Color(0xFF39C4F0).copy(alpha = 0.75f)),
-                                modifier = Modifier.align(Alignment.Center),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Radar,
-                                        contentDescription = null,
-                                        tint = Color(0xFF39C4F0),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Tap to load live radar",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                if (isPreview || !isAppInFocus) {
+                    RadarPreviewPlaceholder(
+                        locationName = snapshot.locationName,
+                        accent = palette.precipBarTop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     LiveRadarWebView(
                         latitude = snapshot.latitude,
@@ -505,6 +483,7 @@ private fun LiveRadarWebView(
                 onPause()
                 pauseTimers()
                 stopLoading()
+                loadUrl("about:blank")
                 destroy()
             }
             webViewHolder[0] = null
@@ -840,15 +819,20 @@ fun WeatherBriefCard(
         }
         val skyWord = when (snapshot.condition) {
             WeatherCondition.SUNNY -> "sunny"
+            WeatherCondition.PARTLY_CLOUDY -> "partly cloudy"
             WeatherCondition.CLEAR_NIGHT -> "clear"
             WeatherCondition.GOLDEN_HOUR -> "bright"
             WeatherCondition.MOSTLY_CLOUDY -> "cloudy"
+            WeatherCondition.OVERCAST -> "overcast"
             WeatherCondition.FOGGY -> "foggy"
             WeatherCondition.DRIZZLE -> "drizzly"
             WeatherCondition.LIGHT_RAIN -> "showery"
             WeatherCondition.RAINY -> "rainy"
+            WeatherCondition.SLEET -> "icy and sleety"
             WeatherCondition.THUNDERSTORM -> "stormy"
+            WeatherCondition.HAIL -> "stormy with hail"
             WeatherCondition.SNOWY -> "snowy"
+            WeatherCondition.HEAVY_SNOW -> "snowy and wintry"
         }
 
         val next12 = snapshot.hourly.filter { !it.isSunset }.take(12)
@@ -857,7 +841,9 @@ fun WeatherBriefCard(
         val isWetNow = snapshot.condition == WeatherCondition.RAINY ||
             snapshot.condition == WeatherCondition.LIGHT_RAIN ||
             snapshot.condition == WeatherCondition.DRIZZLE ||
-            snapshot.condition == WeatherCondition.THUNDERSTORM
+            snapshot.condition == WeatherCondition.SLEET ||
+            snapshot.condition == WeatherCondition.THUNDERSTORM ||
+            snapshot.condition == WeatherCondition.HAIL
 
         val leadSentence = when {
             isWetNow -> "$tempWord and $skyWord $partOfDay — keep a waterproof coat or umbrella handy."
@@ -2237,8 +2223,11 @@ fun OutdoorActivityCard(
     val isWet = snapshot.condition == WeatherCondition.DRIZZLE ||
         snapshot.condition == WeatherCondition.LIGHT_RAIN ||
         snapshot.condition == WeatherCondition.RAINY ||
+        snapshot.condition == WeatherCondition.SLEET ||
         snapshot.condition == WeatherCondition.THUNDERSTORM ||
-        snapshot.condition == WeatherCondition.SNOWY
+        snapshot.condition == WeatherCondition.HAIL ||
+        snapshot.condition == WeatherCondition.SNOWY ||
+        snapshot.condition == WeatherCondition.HEAVY_SNOW
     val isClearSky = snapshot.condition == WeatherCondition.SUNNY ||
         snapshot.condition == WeatherCondition.CLEAR_NIGHT ||
         snapshot.condition == WeatherCondition.GOLDEN_HOUR
@@ -2293,9 +2282,20 @@ fun OutdoorActivityCard(
     }
 
     val driving = when {
+        snapshot.condition == WeatherCondition.SLEET ||
+            snapshot.condition == WeatherCondition.HEAVY_SNOW ||
+            snapshot.condition == WeatherCondition.HAIL ||
+            (snapshot.tempC <= 0 && isWet) -> ActivityRating(
+            "Driving", "Poor", Color(0xFFFF6E6E),
+            "Icy roads — drive with care", Icons.Rounded.DirectionsCar,
+        )
         snapshot.condition == WeatherCondition.FOGGY || snapshot.visibilityKm <= 4 || snapshot.condition == WeatherCondition.THUNDERSTORM -> ActivityRating(
             "Driving", "Poor", Color(0xFFFF6E6E),
             "Low ${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel} visibility", Icons.Rounded.DirectionsCar,
+        )
+        snapshot.tempC <= 0 || (snapshot.tempC <= 1 && snapshot.humidity >= 80) -> ActivityRating(
+            "Driving", "Caution", Color(0xFFFFD54F),
+            "Watch for frost & icy patches", Icons.Rounded.DirectionsCar,
         )
         isWet || snapshot.windGustsKmh >= 48 -> ActivityRating(
             "Driving", "Fair", Color(0xFFFFD54F),

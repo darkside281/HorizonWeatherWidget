@@ -221,12 +221,12 @@ class RefreshWidgetAction : ActionCallback {
 }
 
 private fun WeatherCondition.toWidgetBackgroundRes(): Int = when (this) {
-    WeatherCondition.MOSTLY_CLOUDY -> R.drawable.widget_bg_cloudy
+    WeatherCondition.PARTLY_CLOUDY, WeatherCondition.MOSTLY_CLOUDY, WeatherCondition.OVERCAST -> R.drawable.widget_bg_cloudy
     WeatherCondition.SUNNY -> R.drawable.widget_bg_sunny
     WeatherCondition.GOLDEN_HOUR -> R.drawable.widget_bg_sunset
-    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
-    WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
-    WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.SLEET -> R.drawable.widget_bg_rainy
+    WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> R.drawable.widget_bg_storm
+    WeatherCondition.SNOWY, WeatherCondition.HEAVY_SNOW -> R.drawable.widget_bg_snowy
     WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy
     WeatherCondition.CLEAR_NIGHT -> R.drawable.widget_bg_night
 }

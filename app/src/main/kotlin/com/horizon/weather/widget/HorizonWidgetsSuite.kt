@@ -108,22 +108,22 @@ internal fun widgetScrimResFor(alpha: Float): Int = when {
 
 private fun WeatherCondition.toIconRes(isDay: Boolean = true): Int = when (this) {
     WeatherCondition.SUNNY -> if (isDay) R.drawable.ic_wx_sunny else R.drawable.ic_wx_night
-    WeatherCondition.MOSTLY_CLOUDY -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
+    WeatherCondition.PARTLY_CLOUDY, WeatherCondition.MOSTLY_CLOUDY, WeatherCondition.OVERCAST -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
-    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
-    WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
-    WeatherCondition.SNOWY -> R.drawable.ic_wx_snow
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.SLEET -> R.drawable.ic_wx_rain
+    WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> R.drawable.ic_wx_storm
+    WeatherCondition.SNOWY, WeatherCondition.HEAVY_SNOW -> R.drawable.ic_wx_snow
     WeatherCondition.FOGGY -> R.drawable.ic_wx_fog
     WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wx_night
 }
 
 private fun WeatherCondition.toCardBgRes(): Int = when (this) {
-    WeatherCondition.MOSTLY_CLOUDY -> R.drawable.widget_bg_cloudy
+    WeatherCondition.PARTLY_CLOUDY, WeatherCondition.MOSTLY_CLOUDY, WeatherCondition.OVERCAST -> R.drawable.widget_bg_cloudy
     WeatherCondition.SUNNY -> R.drawable.widget_bg_sunny
     WeatherCondition.GOLDEN_HOUR -> R.drawable.widget_bg_sunset
-    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.widget_bg_rainy
-    WeatherCondition.THUNDERSTORM -> R.drawable.widget_bg_storm
-    WeatherCondition.SNOWY -> R.drawable.widget_bg_snowy
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.SLEET -> R.drawable.widget_bg_rainy
+    WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> R.drawable.widget_bg_storm
+    WeatherCondition.SNOWY, WeatherCondition.HEAVY_SNOW -> R.drawable.widget_bg_snowy
     WeatherCondition.FOGGY -> R.drawable.widget_bg_foggy
     WeatherCondition.CLEAR_NIGHT -> R.drawable.widget_bg_night
 }

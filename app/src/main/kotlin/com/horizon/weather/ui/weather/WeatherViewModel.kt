@@ -42,6 +42,7 @@ data class WeatherUiState(
     val enabledHolidayCategories: Set<HolidayCategory> = HolidayCategory.entries.toSet(),
     val seasonalOverride: SeasonalEvent? = null,
     val windOverrideKmh: Int? = null,
+    val frostOverride: Boolean = false,
     val locationMode: LocationMode = LocationMode.AUTOMATIC,
     val widgetLocation: SavedLocation? = null,
     val refreshIntervalMinutes: Int = 30,
@@ -51,6 +52,8 @@ data class WeatherUiState(
     val unit: TempUnit = TempUnit.CELSIUS,
     val windUnit: WindUnit = WindUnit.KMH,
     val alertNotificationsEnabled: Boolean = false,
+    val majorWarningsEnabled: Boolean = false,
+    val everydayAlertsEnabled: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isOptionsOpen: Boolean = false,
@@ -80,7 +83,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
         val savedSeasonalDecor = WeatherPreferences.loadSeasonalDecorEnabled(application)
         val savedHolidayCategories = WeatherPreferences.loadEnabledHolidayCategories(application)
-        val savedAlertNotifs = WeatherPreferences.loadAlertNotificationsEnabled(application)
+        val savedMajorWarnings = WeatherPreferences.loadMajorWarningsEnabled(application)
+        val savedEverydayAlerts = WeatherPreferences.loadEverydayAlertsEnabled(application)
+        val savedAlertNotifs = savedMajorWarnings || savedEverydayAlerts
         val savedShowClock = WeatherPreferences.loadWidgetShowClock(application)
         val savedTextScale = WeatherPreferences.loadWidgetTextScale(application)
         val savedBgAlpha = WeatherPreferences.loadWidgetBgAlpha(application)
@@ -98,6 +103,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 seasonalDecorEnabled = savedSeasonalDecor,
                 enabledHolidayCategories = savedHolidayCategories,
                 alertNotificationsEnabled = savedAlertNotifs,
+                majorWarningsEnabled = savedMajorWarnings,
+                everydayAlertsEnabled = savedEverydayAlerts,
                 widgetShowClock = savedShowClock,
                 widgetTextScale = savedTextScale,
                 widgetBgAlpha = savedBgAlpha,
@@ -154,6 +161,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 isNightOverride = if (next) it.isNightOverride else null,
                 seasonalOverride = if (next) it.seasonalOverride else null,
                 windOverrideKmh = if (next) it.windOverrideKmh else null,
+                frostOverride = if (next) it.frostOverride else false,
             )
         }
     }
@@ -177,6 +185,10 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setWindOverride(kmh: Int?) {
         _uiState.update { it.copy(windOverrideKmh = kmh) }
+    }
+
+    fun toggleFrostOverride() {
+        _uiState.update { it.copy(frostOverride = !it.frostOverride) }
     }
 
     fun setAnimationOverride(condition: WeatherCondition?) {
@@ -383,7 +395,33 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     fun setAlertNotificationsEnabled(enabled: Boolean) {
         WeatherPreferences.saveAlertNotificationsEnabled(getApplication(), enabled)
-        _uiState.update { it.copy(alertNotificationsEnabled = enabled) }
+        _uiState.update {
+            it.copy(
+                alertNotificationsEnabled = enabled,
+                majorWarningsEnabled = enabled,
+                everydayAlertsEnabled = enabled,
+            )
+        }
+    }
+
+    fun setMajorWarningsEnabled(enabled: Boolean) {
+        WeatherPreferences.saveMajorWarningsEnabled(getApplication(), enabled)
+        _uiState.update {
+            it.copy(
+                majorWarningsEnabled = enabled,
+                alertNotificationsEnabled = enabled || it.everydayAlertsEnabled,
+            )
+        }
+    }
+
+    fun setEverydayAlertsEnabled(enabled: Boolean) {
+        WeatherPreferences.saveEverydayAlertsEnabled(getApplication(), enabled)
+        _uiState.update {
+            it.copy(
+                everydayAlertsEnabled = enabled,
+                alertNotificationsEnabled = it.majorWarningsEnabled || enabled,
+            )
+        }
     }
 
     fun selectAdjacentLocation(delta: Int) {

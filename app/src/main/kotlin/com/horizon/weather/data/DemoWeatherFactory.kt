@@ -19,6 +19,62 @@ object DemoWeatherFactory {
     )
 
     fun snapshotFor(condition: WeatherCondition): WeatherSnapshot = when (condition) {
+        WeatherCondition.PARTLY_CLOUDY -> snapshotFor(WeatherCondition.SUNNY).copy(
+            locationName = "London",
+            region = "United Kingdom",
+            tempC = 17,
+            feelsLikeC = 16,
+            highC = 19,
+            lowC = 11,
+            condition = WeatherCondition.PARTLY_CLOUDY,
+            headline = "Bright sunny spells with light drifting clouds.",
+            cloudCoverPct = 42,
+        )
+        WeatherCondition.OVERCAST -> snapshotFor(WeatherCondition.MOSTLY_CLOUDY).copy(
+            locationName = "Edinburgh",
+            region = "United Kingdom",
+            tempC = 11,
+            feelsLikeC = 9,
+            highC = 13,
+            lowC = 7,
+            condition = WeatherCondition.OVERCAST,
+            headline = "Grey overcast skies throughout the day.",
+            cloudCoverPct = 98,
+        )
+        WeatherCondition.SLEET -> snapshotFor(WeatherCondition.RAINY).copy(
+            locationName = "Oslo",
+            region = "Norway",
+            tempC = 1,
+            feelsLikeC = -3,
+            highC = 3,
+            lowC = -2,
+            condition = WeatherCondition.SLEET,
+            headline = "Cold sleet and icy showers. Watch for slippery paths.",
+        )
+        WeatherCondition.HEAVY_SNOW -> snapshotFor(WeatherCondition.SNOWY).copy(
+            locationName = "Tromsø",
+            region = "Norway",
+            tempC = -6,
+            feelsLikeC = -13,
+            highC = -4,
+            lowC = -10,
+            windKmh = 36,
+            windGustsKmh = 54,
+            condition = WeatherCondition.HEAVY_SNOW,
+            headline = "Heavy blowing snow and deep drifts expected.",
+        )
+        WeatherCondition.HAIL -> snapshotFor(WeatherCondition.THUNDERSTORM).copy(
+            locationName = "Zurich",
+            region = "Switzerland",
+            tempC = 7,
+            feelsLikeC = 3,
+            highC = 10,
+            lowC = 4,
+            windKmh = 34,
+            windGustsKmh = 58,
+            condition = WeatherCondition.HAIL,
+            headline = "Sharp hail showers and gusty winds passing through.",
+        )
         WeatherCondition.MOSTLY_CLOUDY -> WeatherSnapshot(
             locationName = "Kyoto",
             region = "Japan",

@@ -11,11 +11,9 @@ Welcome to **Horizon Weather**! This guide walks through every screen, card, wid
 </p>
 
 ### Top Toolbar Buttons (Left to Right)
-- **App Logo (top-left):** Tap to open the quick About & Update check dialog.
-- **🔍 Search:** Search for any town, city, postcode, or exact latitude/longitude and save it to your city list.
+- **🔍 Search:** Search for any town, city, postcode, or exact latitude/longitude and save it to your city list (you can also tap the city name directly).
 - **⚙ Settings:** Opens the tabbed Settings menu (**General**, **Widgets**, **Scene**, **About**).
 - **🎯 GPS / Location:** Jumps back to your live automatic GPS location.
-- **°C / °F:** Instant one-tap switch between Celsius and Fahrenheit.
 - **↻ Refresh:** Pulls the latest live forecast and syncs all home-screen widgets (you can also pull down anywhere on the screen to refresh).
 
 ### Switching Saved Cities
@@ -78,7 +76,7 @@ Quick plain-English scores so you can plan your day without reading raw numbers:
 - The **Precipitation** bar chart shows expected rainfall hour by hour so you can spot heavier spells vs. light showers.
 
 ### Live Weather Radar
-- Loads **on demand** when you tap **`Tap to load live radar`** so it never drains your battery in the background.
+- Starts automatically when Horizon Weather is open and in focus, and shuts down cleanly the moment you leave or close the app so it uses zero background battery.
 - Switch map layers along the top (**Radar**, **Rain**, **Wind**, **Clouds**, **Temp**).
 - Tap **`Expand`** for a full-screen interactive map you can pan and zoom.
 
@@ -126,7 +124,8 @@ Tap **⚙** in the top bar to open Settings. It is organized into four clean tab
 ### General Tab
 - **Location Source:** Choose **Automatic GPS** (follows your current town automatically) or **Manual Search** (stays locked to a city you pick).
 - **Units:** Toggle **Temperature** (`°C` / `°F`) and **Wind & Distance** (`mph & miles` / `km/h & km`).
-- **Weather & Rain Alerts:** Turn quiet notifications on/off for severe weather warnings or rain starting soon.
+- **Major Weather Warnings:** High-priority notifications for severe storms, high winds, heavy rain, heavy snow, hail, and sleet/ice.
+- **Everyday Rain & Frost Alerts:** Quiet heads-up notifications for rain starting soon, frost & ice watch, and freezing fog.
 - **Saved Locations:** Switch between saved places or remove old ones with `×`.
 
 ### Widgets Tab

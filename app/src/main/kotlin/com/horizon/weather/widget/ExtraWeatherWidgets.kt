@@ -170,11 +170,11 @@ private fun launchAppPendingIntent(context: Context, requestCode: Int): PendingI
 
 private fun WeatherCondition.toExtraIconRes(isDay: Boolean = true): Int = when (this) {
     WeatherCondition.SUNNY -> if (isDay) R.drawable.ic_wx_sunny else R.drawable.ic_wx_night
-    WeatherCondition.MOSTLY_CLOUDY -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
+    WeatherCondition.PARTLY_CLOUDY, WeatherCondition.MOSTLY_CLOUDY, WeatherCondition.OVERCAST -> if (isDay) R.drawable.ic_wx_cloudy else R.drawable.ic_wx_cloudy_night
     WeatherCondition.GOLDEN_HOUR -> R.drawable.ic_wx_sunset
-    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY -> R.drawable.ic_wx_rain
-    WeatherCondition.THUNDERSTORM -> R.drawable.ic_wx_storm
-    WeatherCondition.SNOWY -> R.drawable.ic_wx_snow
+    WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.SLEET -> R.drawable.ic_wx_rain
+    WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL -> R.drawable.ic_wx_storm
+    WeatherCondition.SNOWY, WeatherCondition.HEAVY_SNOW -> R.drawable.ic_wx_snow
     WeatherCondition.FOGGY -> R.drawable.ic_wx_fog
     WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wx_night
 }

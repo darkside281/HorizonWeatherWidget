@@ -296,7 +296,10 @@ private fun buildForecastSummary(snapshot: WeatherSnapshot, unit: TempUnit): Str
     val lead = when {
         snapshot.alert != null -> "${snapshot.alert.title}."
         snapshot.condition == WeatherCondition.THUNDERSTORM -> "Thunderstorms expected."
+        snapshot.condition == WeatherCondition.HAIL -> "Hail showers expected."
+        snapshot.condition == WeatherCondition.SLEET -> "Sleet and icy showers expected."
         snapshot.condition == WeatherCondition.SNOWY -> "Snow flurries expected."
+        snapshot.condition == WeatherCondition.HEAVY_SNOW -> "Heavy snow expected."
         firstRain != null && firstRain.timeLabel == "Now" -> "${snapshot.condition.label} right now."
         firstRain != null -> "${snapshot.condition.label}, with rain likely around ${firstRain.timeLabel}."
         snapshot.windGustsKmh >= 42 -> "${snapshot.condition.label} and breezy."
@@ -1026,6 +1029,8 @@ fun DemoSceneSwitcherBar(
     onSelectSeasonal: ((SeasonalEvent?) -> Unit)? = null,
     windOverrideKmh: Int? = null,
     onSelectWind: ((Int?) -> Unit)? = null,
+    frostOverride: Boolean = false,
+    onToggleFrost: (() -> Unit)? = null,
     onSelectLive: () -> Unit,
     onSelectDemo: (WeatherCondition) -> Unit,
     modifier: Modifier = Modifier,
@@ -1050,6 +1055,13 @@ fun DemoSceneSwitcherBar(
                     label = if (isNight) "🌙 Night" else "☀ Day",
                     selected = isNight,
                     onClick = onToggleNight,
+                )
+            }
+            if (onToggleFrost != null) {
+                SceneChip(
+                    label = "❄ Frost",
+                    selected = frostOverride,
+                    onClick = onToggleFrost,
                 )
             }
             WeatherCondition.entries.forEach { cond ->
@@ -1180,8 +1192,39 @@ fun WeatherGlyph(
                     center = Offset(w * 0.64f, h * 0.42f),
                 )
             }
+            WeatherCondition.PARTLY_CLOUDY -> {
+                drawCircle(
+                    color = Color(0xFFFFD54F),
+                    radius = w * 0.20f,
+                    center = Offset(w * 0.64f, h * 0.36f),
+                )
+                drawMiniCloud(w, h, Offset(w * 0.45f, h * 0.58f), Color.White)
+            }
             WeatherCondition.MOSTLY_CLOUDY -> {
                 drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.56f), Color.White)
+            }
+            WeatherCondition.OVERCAST -> {
+                drawMiniCloud(w, h, Offset(w * 0.58f, h * 0.44f), Color(0xFFC5D2DE))
+                drawMiniCloud(w, h, Offset(w * 0.44f, h * 0.58f), Color(0xFFE3EBF2))
+            }
+            WeatherCondition.SLEET -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color(0xFFE3EEF7))
+                drawLine(Color(0xFF7CE8FF), Offset(w * 0.38f, h * 0.70f), Offset(w * 0.33f, h * 0.84f), w * 0.07f, StrokeCap.Round)
+                drawCircle(Color.White, w * 0.055f, Offset(w * 0.54f, h * 0.78f))
+                drawLine(Color(0xFF7CE8FF), Offset(w * 0.68f, h * 0.70f), Offset(w * 0.63f, h * 0.84f), w * 0.07f, StrokeCap.Round)
+            }
+            WeatherCondition.HAIL -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.42f), Color(0xFFD2DFED))
+                drawCircle(Color(0xFFE1F5FE), w * 0.062f, Offset(w * 0.34f, h * 0.74f))
+                drawCircle(Color.White, w * 0.068f, Offset(w * 0.52f, h * 0.84f))
+                drawCircle(Color(0xFFE1F5FE), w * 0.062f, Offset(w * 0.68f, h * 0.74f))
+            }
+            WeatherCondition.HEAVY_SNOW -> {
+                drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.42f), Color.White)
+                drawCircle(Color.White, w * 0.065f, Offset(w * 0.30f, h * 0.74f))
+                drawCircle(Color.White, w * 0.065f, Offset(w * 0.46f, h * 0.84f))
+                drawCircle(Color.White, w * 0.065f, Offset(w * 0.62f, h * 0.74f))
+                drawCircle(Color.White, w * 0.060f, Offset(w * 0.74f, h * 0.84f))
             }
             WeatherCondition.DRIZZLE -> {
                 drawMiniCloud(w, h, Offset(w * 0.5f, h * 0.44f), Color(0xFFE8F2FA))

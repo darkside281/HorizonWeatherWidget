@@ -33,6 +33,8 @@ object WeatherPreferences {
     private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
     private const val KEY_ENABLED_HOLIDAY_CATEGORIES = "enabled_holiday_categories"
     private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
+    private const val KEY_MAJOR_WARNINGS = "major_weather_warnings_enabled"
+    private const val KEY_EVERYDAY_ALERTS = "everyday_weather_alerts_enabled"
     private const val KEY_LAST_NOTIF_KEY = "last_alert_notif_key"
     private const val KEY_LAST_NOTIF_TIME = "last_alert_notif_time"
     private const val KEY_LAST_REFRESH_MS = "last_refresh_timestamp_ms"
@@ -257,12 +259,45 @@ object WeatherPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ALERT_NOTIFICATIONS, enabled)
+            .putBoolean(KEY_MAJOR_WARNINGS, enabled)
+            .putBoolean(KEY_EVERYDAY_ALERTS, enabled)
             .apply()
     }
 
     fun loadAlertNotificationsEnabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ALERT_NOTIFICATIONS, false)
+        return loadMajorWarningsEnabled(context) || loadEverydayAlertsEnabled(context)
+    }
+
+    fun saveMajorWarningsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_MAJOR_WARNINGS, enabled)
+            .apply()
+    }
+
+    fun loadMajorWarningsEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return if (prefs.contains(KEY_MAJOR_WARNINGS)) {
+            prefs.getBoolean(KEY_MAJOR_WARNINGS, false)
+        } else {
+            prefs.getBoolean(KEY_ALERT_NOTIFICATIONS, false)
+        }
+    }
+
+    fun saveEverydayAlertsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_EVERYDAY_ALERTS, enabled)
+            .apply()
+    }
+
+    fun loadEverydayAlertsEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return if (prefs.contains(KEY_EVERYDAY_ALERTS)) {
+            prefs.getBoolean(KEY_EVERYDAY_ALERTS, false)
+        } else {
+            prefs.getBoolean(KEY_ALERT_NOTIFICATIONS, false)
+        }
     }
 
     fun saveLastNotification(context: Context, key: String, timestampMs: Long) {
