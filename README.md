@@ -3,27 +3,52 @@
 
   <h1>Horizon Weather</h1>
 
-  <p><strong>-- Many Features Broken • Still getting core functions to work --</strong></p>
-
-  <p>A modern Android weather app and 6-widget Jetpack Glance suite built with Jetpack Compose.</p>
+  <p>A modern Android weather app and 12-widget phone &amp; tablet home screen suite built with Jetpack Compose and a 100% procedural animated alpine landscape.</p>
 </div>
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/01_hero_forecast.png" alt="Live Landscape, Weather Brief and Hourly Forecast" width="18%" />
+  &nbsp;
+  <img src="assets/screenshots/02_10day_outdoor.png" alt="Outdoor Comfort, Wind Compass and 10-Day Forecast" width="18%" />
+  &nbsp;
+  <img src="assets/screenshots/03_radar_air_quality.png" alt="Precipitation, Live Radar and Air Quality" width="18%" />
+  &nbsp;
+  <img src="assets/screenshots/04_sun_moon_metrics.png" alt="Sun and Moon Arcs and Detailed Weather Metrics" width="18%" />
+  &nbsp;
+  <img src="assets/screenshots/05_settings.png" alt="Tabbed Settings and Holiday Traditions Picker" width="18%" />
+</p>
+
 ## Features
-- **Dynamic Illustrated Weather Landscapes**: Animated painterly sky, drifting clouds, rolling hills, pine silhouettes, ridge cabin, rain streaks, snow flurries, fog, stars, storm lightning, and golden-hour sun reacting to live conditions.
-- **Forecasts & Tracking**: Hourly forecast with Bezier temperature curve & sunset marker, 10-day daily outlook (with wind speed & direction), and hourly precipitation bar chart (`mm/hr`).
-- **Live Animated Weather Radar**: Interactive live weather radar (Radar / Rain / Wind / Clouds / Temp layers) with full-screen pan & zoom.
-- **Severe Weather Alerts**: Color-coded Yellow / Amber / Red warning banners for storms, heavy rain, high gusts, and snow/ice.
-- **Environmental & Health**: Live European AQI, PM2.5, **Tree / Grass / Weed pollen** breakdown, sunrise/sunset solar arc, and moon phase.
-- **Flexible Location Options**: Automatic GPS/network location pickup, manual city/postcode search, exact `lat, lon` coordinate input, and independent widget location pinning.
-- **6 Home Screen Widgets** with background WorkManager auto-refresh (`15m`, `30m`, `1h`, `Off`) and custom grid resizing (`5×5`, `5×6`, etc.):
+- **Procedural Animated Alpine Landscape**: Live painterly sky, multi-layered drifting clouds, rolling hills, wind-swaying pines, cosy cabin with wind-blown chimney smoke, river reflections, drizzle, light/heavy rain, snow flurries, fog, stars, lightning, real sun & moon sky arcs, and interactive taps (birds by day, shooting stars & fireworks by night, river ripples, cabin glow).
+- **15 Seasonal & Cultural Holiday Scenes**: Automatic animated holiday scenes (Christmas twinkling lights, Halloween, Bonfire Night, Diwali, Holi, Eid, Hanukkah, Vesak, Lunar New Year, New Year's Eve, Easter, Valentine's Day, St. Patrick's Day, Spring Blossoms, Midsummer) with a traditions picker in Settings.
+- **Plain-English Forecasts & Insights**:
+  - Collapsible **Weather brief** headline & bullet summary.
+  - **Hourly Forecast** with smooth temperature curve, highlighted rain chances, sunset marker, and **7-day expandable hourly breakdown**.
+  - **10-Day Forecast** with tappable daily details, **Today's Temperature** vs. yesterday, and **On This Day Last Year**.
+  - **Outdoor & Comfort**: Umbrella check, Stargazing, Running, Laundry Drying, and Driving Visibility scores.
+- **Wind, Air Quality, Sun & Moon**:
+  - Dedicated **Wind Forecast** compass & strength scale, visual **UV Index**, **Humidity**, **Dew Point**, **Pressure**, and **Visibility** cards.
+  - Plain-English **Air Quality & Pollen** breakdown (Tree / Grass / Weed) with 3-day hourly hay-fever advice.
+  - **Sun & Moon** cards with daylight/night duration, live arcs, moon age/illumination, and a 28-day Lunar Calendar.
+- **On-Demand Live Weather Radar**: Interactive radar (Radar / Rain / Wind / Clouds / Temp layers) with full-screen pan & zoom, loaded on tap to save battery.
+- **12 Phone & Tablet Home Screen Widgets** with automatic background refresh, night-aware icons, tap-to-refresh, and independent location pinning:
   - **Horizon Scenic (4×2)**
   - **Horizon Frosted Pill (4×1)**
   - **Horizon Clock + Weather (4×2)**
   - **Horizon Radar + Alerts (4×2)**
   - **Horizon Transparent (4×3)**
   - **Horizon Transparent Compact (4×2)**
+  - **Horizon Material Pebble (2×2)**
+  - **Horizon Frosted Glass (4×4)**
+  - **Horizon Dark Pro Compass (4×3)**
+  - **Horizon Classic Slate (4×2)**
+  - **Horizon Tablet Transparent (8×2)**
+  - **Horizon Tablet Glass (8×3)**
+- **In-App GitHub Updates**: Check for new releases, download with live progress, and install updates right inside **Settings → About**.
 
 ## Data Sources (No API Key Required)
-- **Open-Meteo** — Weather forecasts, air quality, and pollen data
+- **Open-Meteo** — Weather forecasts, historical archive, air quality, and pollen data
 - **Windy** — Live interactive weather radar
 - **OpenStreetMap Nominatim** — Reverse geocoding
