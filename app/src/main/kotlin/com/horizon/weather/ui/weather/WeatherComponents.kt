@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -642,84 +643,267 @@ fun PrecipitationCard(
     palette: WeatherPalette,
     modifier: Modifier = Modifier,
 ) {
-    val hours = snapshot.hourly.take(6)
-    val maxVal = (hours.maxOfOrNull { it.precipMm } ?: 0f).coerceAtLeast(1.2f)
+    val realHours = remember(snapshot.hourly) {
+        snapshot.hourly.filter { !it.isSunrise && !it.isSunset }
+    }
+    val hours = realHours.take(6)
+    val maxVal = (hours.maxOfOrNull { it.precipMm } ?: 0f).coerceAtLeast(1.0f)
 
-    GlassWeatherCard(palette = palette, modifier = modifier) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.WaterDrop,
-                        contentDescription = null,
-                        tint = palette.precipBarTop,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Precipitation",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+    // Derive plain-English umbrella & rain start/end timing from live 15-min + hourly data
+    val rainSummary = remember(snapshot, realHours) {
+        val next12 = realHours.take(12)
+        val totalNext6 = next12.take(6).sumOf { it.precipMm.toDouble() }.toFloat()
+        val isRainingNow = snapshot.condition == WeatherCondition.DRIZZLE ||
+            snapshot.condition == WeatherCondition.LIGHT_RAIN ||
+            snapshot.condition == WeatherCondition.RAINY ||
+            snapshot.condition == WeatherCondition.SLEET ||
+            snapshot.condition == WeatherCondition.THUNDERSTORM ||
+            snapshot.condition == WeatherCondition.HAIL ||
+            (next12.firstOrNull()?.precipMm ?: 0f) >= 0.05f
+
+        fun fmtTotal(mm: Float): String = when {
+            mm <= 0.02f -> "0 mm"
+            mm < 2f -> "<2 mm"
+            else -> String.format(Locale.US, "%.1f mm", mm)
+        }
+
+        if (isRainingNow) {
+            // Check 15-min timeline first for precise ending time (e.g. "+30m" -> "10:15 pm")
+            val dryMinIdx = snapshot.minutelyRain.indexOfFirst { it.precipMm < 0.04f && it.label != "Now" }
+            val endingText = when {
+                dryMinIdx > 0 -> {
+                    val minsAhead = dryMinIdx * 15L
+                    val endTime = java.time.LocalTime.now().plusMinutes(minsAhead)
+                        .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.US))
+                        .lowercase()
+                    "Rain ending around $endTime"
                 }
-                Text(
-                    text = "mm / hr",
-                    color = Color.White.copy(alpha = 0.68f),
-                    fontSize = 11.sp,
-                )
+                else -> {
+                    val firstDryHour = next12.drop(1).firstOrNull { it.precipMm < 0.05f && it.precipChance < 30 }
+                    if (firstDryHour != null) {
+                        "Rain ending around ${firstDryHour.timeLabel}"
+                    } else {
+                        "Rain continuing for the next few hours"
+                    }
+                }
             }
+            val headline = if (snapshot.condition == WeatherCondition.DRIZZLE) {
+                "Light Drizzle Outside"
+            } else {
+                "Grab an Umbrella!"
+            }
+            Triple(headline, endingText, fmtTotal(totalNext6.coerceAtLeast(0.1f)))
+        } else {
+            val firstWetHour = next12.drop(1).firstOrNull { it.precipMm >= 0.10f || it.precipChance >= 50 }
+            if (firstWetHour != null) {
+                val spellTotal = next12.sumOf { it.precipMm.toDouble() }.toFloat().coerceAtLeast(0.1f)
+                Triple("Pack an Umbrella", "Rain starting around ${firstWetHour.timeLabel}", fmtTotal(spellTotal))
+            } else {
+                Triple("Dry Skies Ahead", "No rain expected for the next 12 hours", "0 mm")
+            }
+        }
+    }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                hours.forEach { point ->
-                    val ratio = (point.precipMm / maxVal).coerceIn(0.06f, 1f)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 1. Sleek Hourly Rainfall Bar Chart with droplet intensity guide lines
+        GlassWeatherCard(palette = palette) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+                // Top hour labels aligned over the bars (with left spacer matching droplet axis)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(modifier = Modifier.width(34.dp))
+                    hours.forEach { point ->
                         Text(
-                            text = point.timeLabel.replace(" ", ""),
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 10.sp,
+                            text = point.timeLabel,
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .height(58.dp)
-                                .width(22.dp),
-                            contentAlignment = Alignment.BottomCenter,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(ratio)
-                                    .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(palette.precipBarTop, palette.precipBarBottom)
-                                        )
-                                    )
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = String.format("%.2f", point.precipMm),
-                            color = Color.White.copy(alpha = 0.80f),
-                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Chart area: left droplet intensity icons + horizontal guide lines + wide glowing bars
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(112.dp),
+                ) {
+                    // Horizontal guide lines across the bar region
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 34.dp),
+                    ) {
+                        val lineColor = Color.White.copy(alpha = 0.14f)
+                        listOf(0.22f, 0.62f, 1.0f).forEach { frac ->
+                            val y = size.height * frac
+                            drawLine(
+                                color = lineColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1.2f,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        // Left Y-axis droplet intensity icons (2 drops = moderate/heavy, 1 drop = light)
+                        Column(
+                            modifier = Modifier
+                                .width(34.dp)
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.Start,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(top = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WaterDrop,
+                                    contentDescription = "Heavier rain",
+                                    tint = Color.White.copy(alpha = 0.78f),
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.WaterDrop,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.78f),
+                                    modifier = Modifier.size(11.dp),
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.WaterDrop,
+                                contentDescription = "Light rain",
+                                tint = Color.White.copy(alpha = 0.62f),
+                                modifier = Modifier
+                                    .padding(bottom = 14.dp)
+                                    .size(12.dp),
+                            )
+                        }
+
+                        // Wide translucent rain bars with bright top highlight cap
+                        hours.forEach { point ->
+                            val hasRain = point.precipMm > 0.005f
+                            val ratio = if (hasRain) (point.precipMm / maxVal).coerceIn(0.10f, 0.96f) else 0f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                if (hasRain) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.76f)
+                                            .fillMaxHeight(ratio)
+                                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.56f),
+                                                        palette.precipBarTop.copy(alpha = 0.34f),
+                                                        palette.precipBarBottom.copy(alpha = 0.14f),
+                                                    )
+                                                )
+                                            ),
+                                    ) {
+                                        // Luminous top cap line
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(2.5.dp)
+                                                .align(Alignment.TopCenter)
+                                                .background(Color.White.copy(alpha = 0.90f)),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Bottom mm row aligned directly below each bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "mm",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 11.sp,
+                        modifier = Modifier.width(34.dp),
+                    )
+                    hours.forEach { point ->
+                        Text(
+                            text = String.format(Locale.US, "%.2f", point.precipMm),
+                            color = if (point.precipMm > 0.005f) Color.White else Color.White.copy(alpha = 0.65f),
+                            fontSize = 11.sp,
+                            fontWeight = if (point.precipMm > 0.005f) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Plain-English Rain Timing & Umbrella Banner ("Grab an Umbrella! / Rain ending around ... / <2 mm")
+        GlassWeatherCard(palette = palette) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.WaterDrop,
+                            contentDescription = null,
+                            tint = palette.precipBarTop,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = rainSummary.first,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = rainSummary.second,
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = rainSummary.third,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

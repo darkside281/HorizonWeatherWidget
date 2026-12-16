@@ -31,6 +31,7 @@ object WeatherPreferences {
     private const val KEY_WIDGET_TEXT_SCALE = "widget_text_scale"
     private const val KEY_WIDGET_BG_ALPHA = "widget_bg_alpha"
     private const val KEY_SEASONAL_DECOR = "seasonal_decor_enabled"
+    private const val KEY_FULL_SCREEN_WEATHER_FX = "full_screen_weather_effects_enabled"
     private const val KEY_ENABLED_HOLIDAY_CATEGORIES = "enabled_holiday_categories"
     private const val KEY_ALERT_NOTIFICATIONS = "alert_notifications_enabled"
     private const val KEY_MAJOR_WARNINGS = "major_weather_warnings_enabled"
@@ -298,6 +299,18 @@ object WeatherPreferences {
         } else {
             prefs.getBoolean(KEY_ALERT_NOTIFICATIONS, false)
         }
+    }
+
+    fun saveFullScreenWeatherEffects(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_FULL_SCREEN_WEATHER_FX, enabled)
+            .apply()
+    }
+
+    fun loadFullScreenWeatherEffects(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_FULL_SCREEN_WEATHER_FX, false)
     }
 
     fun saveLastNotification(context: Context, key: String, timestampMs: Long) {

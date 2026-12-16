@@ -52,6 +52,7 @@ fun IllustratedLandscapeCanvas(
     windKmh: Int = 10,
     windDirectionDeg: Int = 225,
     tempC: Int = 12,
+    skipPrecipitationOverlay: Boolean = false,
     scrollProgressProvider: () -> Float = { 0f },
     seasonalEvent: SeasonalEvent = SeasonalEvent.NONE,
     sceneTapNormalized: Offset? = null,
@@ -666,16 +667,20 @@ fun IllustratedLandscapeCanvas(
 
         // 12. Dynamic weather overlays (drizzle mist, rain, sleet, hail, snow, blizzard, fog, or windy gusts)
         val overlayWindSign = if (windDirectionDeg in 0..179) -1f else 1f
-        when {
-            isDrizzle -> drawDrizzleMist(w, h, particlePhase, drift, isNight = effectiveNight)
-            isLightRain -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 0)
-            isSleet -> drawSleetMix(w, h * 0.90f, particlePhase)
-            condition == WeatherCondition.RAINY -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 1)
-            condition == WeatherCondition.THUNDERSTORM -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 2)
-            isHail -> drawHailstorm(w, h * 0.90f, particlePhase)
-            isHeavySnow -> drawHeavySnowBlizzard(w, h * 0.90f, particlePhase, overlayWindSign)
-            isSnowy -> drawSnowflakes(w, h * 0.90f, particlePhase)
-            condition == WeatherCondition.FOGGY -> drawFogLayers(w, h, drift, isNight = effectiveNight)
+        if (!skipPrecipitationOverlay) {
+            when {
+                isDrizzle -> drawDrizzleMist(w, h, particlePhase, drift, isNight = effectiveNight)
+                isLightRain -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 0)
+                isSleet -> drawSleetMix(w, h * 0.90f, particlePhase)
+                condition == WeatherCondition.RAINY -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 1)
+                condition == WeatherCondition.THUNDERSTORM -> drawRainStreaks(w, h * 0.90f, particlePhase, intensity = 2)
+                isHail -> drawHailstorm(w, h * 0.90f, particlePhase)
+                isHeavySnow -> drawHeavySnowBlizzard(w, h * 0.90f, particlePhase, overlayWindSign)
+                isSnowy -> drawSnowflakes(w, h * 0.90f, particlePhase)
+                condition == WeatherCondition.FOGGY -> drawFogLayers(w, h, drift, isNight = effectiveNight)
+            }
+        } else if (condition == WeatherCondition.FOGGY) {
+            drawFogLayers(w, h, drift, isNight = effectiveNight)
         }
 
         // Automatic windy gusts ribbons & drifting leaves on strong windy days
@@ -3571,5 +3576,132 @@ private fun DrawScope.drawFrostSheen(
         val glintColor = Color(0xFFE6F7FF).copy(alpha = (0.30f + 0.65f * sparkle) * if (isNight) 0.75f else 1f)
         drawLine(glintColor, Offset(pos.x - arm, pos.y), Offset(pos.x + arm, pos.y), strokeWidth = 1.2f, cap = StrokeCap.Round)
         drawLine(glintColor, Offset(pos.x, pos.y - arm), Offset(pos.x, pos.y + arm), strokeWidth = 1.2f, cap = StrokeCap.Round)
+    }
+}
+
+/**
+ * Optional full-screen precipitation overlay drawn gently over the entire viewport when
+ * "Full-Screen Weather Effects" is enabled in Settings > Scene.
+ * Automatically pauses when the app is backgrounded and intercepts zero touch events.
+ */
+@Composable
+fun FullScreenWeatherOverlay(
+    condition: WeatherCondition,
+    isDay: Boolean,
+    windDirectionDeg: Int,
+    modifier: Modifier = Modifier,
+) {
+    val hasPrecipitation = condition == WeatherCondition.DRIZZLE ||
+        condition == WeatherCondition.LIGHT_RAIN ||
+        condition == WeatherCondition.RAINY ||
+        condition == WeatherCondition.SLEET ||
+        condition == WeatherCondition.THUNDERSTORM ||
+        condition == WeatherCondition.HAIL ||
+        condition == WeatherCondition.SNOWY ||
+        condition == WeatherCondition.HEAVY_SNOW
+    if (!hasPrecipitation) return
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "fullScreenWeatherFx")
+    val phaseState = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "fullScreenPhase",
+    )
+
+    Canvas(modifier = modifier) {
+        if (!isResumed) return@Canvas
+        val phase = phaseState.value
+        val w = size.width
+        val h = size.height
+        val windSign = if (windDirectionDeg in 0..179) -1f else 1f
+
+        when (condition) {
+            WeatherCondition.DRIZZLE -> {
+                for (i in 0 until 44) {
+                    val baseX = hash01(i * 19 + 5) * w
+                    val yOffset = hash01(i * 31 + 13)
+                    val intSpeed = if (hash01(i * 41 + 2) > 0.5f) 2f else 1f
+                    val y = ((phase * intSpeed + yOffset) % 1f) * h
+                    val x = (baseX - y * 0.06f + w) % w
+                    val len = 14f + hash01(i * 53) * 10f
+                    drawLine(
+                        color = Color.White.copy(alpha = if (isDay) 0.24f else 0.18f),
+                        start = Offset(x, y),
+                        end = Offset(x - 2.5f, y + len),
+                        strokeWidth = 1.1f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            WeatherCondition.LIGHT_RAIN, WeatherCondition.RAINY, WeatherCondition.THUNDERSTORM -> {
+                val count = when (condition) {
+                    WeatherCondition.LIGHT_RAIN -> 42
+                    WeatherCondition.RAINY -> 68
+                    else -> 88
+                }
+                val baseAlpha = when (condition) {
+                    WeatherCondition.LIGHT_RAIN -> 0.28f
+                    WeatherCondition.RAINY -> 0.36f
+                    else -> 0.44f
+                }
+                for (i in 0 until count) {
+                    val baseX = hash01(i * 23 + 7) * w
+                    val yOffset = hash01(i * 37 + 11)
+                    val intSpeed = if (hash01(i * 47 + 3) > 0.45f) 3f else 2f
+                    val y = ((phase * intSpeed + yOffset) % 1f) * h
+                    val slant = if (condition == WeatherCondition.THUNDERSTORM) 0.16f else 0.09f
+                    val x = (baseX - y * slant + w * 2f) % w
+                    val len = 24f + hash01(i * 61 + 4) * 26f
+                    val alpha = baseAlpha * (0.55f + hash01(i * 71) * 0.45f)
+                    drawLine(
+                        color = Color(0xFFE3F4FF).copy(alpha = alpha),
+                        start = Offset(x, y),
+                        end = Offset(x - len * slant, y + len),
+                        strokeWidth = 1.2f + hash01(i * 79) * 0.7f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            WeatherCondition.SLEET -> drawSleetMix(w, h, phase)
+            WeatherCondition.HAIL -> drawHailstorm(w, h, phase)
+            WeatherCondition.SNOWY -> {
+                for (i in 0 until 48) {
+                    val baseX = hash01(i * 17 + 9) * w
+                    val yOffset = hash01(i * 29 + 3)
+                    val yProgress = (phase + yOffset) % 1f
+                    val y = yProgress * h
+                    val sway = sin((yProgress * 2.0 + hash01(i * 43)) * PI).toFloat() * 14f
+                    val x = (baseX + sway + w) % w
+                    val r = 2.0f + hash01(i * 59) * 2.6f
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.38f + hash01(i * 67) * 0.36f),
+                        radius = r,
+                        center = Offset(x, y),
+                    )
+                }
+            }
+            WeatherCondition.HEAVY_SNOW -> drawHeavySnowBlizzard(w, h, phase, windSign)
+            else -> Unit
+        }
     }
 }

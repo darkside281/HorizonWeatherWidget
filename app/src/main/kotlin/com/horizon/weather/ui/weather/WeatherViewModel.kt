@@ -39,6 +39,7 @@ data class WeatherUiState(
     val animationOverride: WeatherCondition? = null,
     val isNightOverride: Boolean? = null,
     val seasonalDecorEnabled: Boolean = true,
+    val fullScreenWeatherEffects: Boolean = false,
     val enabledHolidayCategories: Set<HolidayCategory> = HolidayCategory.entries.toSet(),
     val seasonalOverride: SeasonalEvent? = null,
     val windOverrideKmh: Int? = null,
@@ -82,6 +83,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val savedInterval = WeatherPreferences.loadRefreshIntervalMinutes(application)
         val savedDevBar = WeatherPreferences.loadDevAnimationBarEnabled(application)
         val savedSeasonalDecor = WeatherPreferences.loadSeasonalDecorEnabled(application)
+        val savedFullScreenFx = WeatherPreferences.loadFullScreenWeatherEffects(application)
         val savedHolidayCategories = WeatherPreferences.loadEnabledHolidayCategories(application)
         val savedMajorWarnings = WeatherPreferences.loadMajorWarningsEnabled(application)
         val savedEverydayAlerts = WeatherPreferences.loadEverydayAlertsEnabled(application)
@@ -101,6 +103,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 refreshIntervalMinutes = savedInterval,
                 devAnimationBarEnabled = savedDevBar,
                 seasonalDecorEnabled = savedSeasonalDecor,
+                fullScreenWeatherEffects = savedFullScreenFx,
                 enabledHolidayCategories = savedHolidayCategories,
                 alertNotificationsEnabled = savedAlertNotifs,
                 majorWarningsEnabled = savedMajorWarnings,
@@ -170,6 +173,12 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         val next = !_uiState.value.seasonalDecorEnabled
         WeatherPreferences.saveSeasonalDecorEnabled(getApplication(), next)
         _uiState.update { it.copy(seasonalDecorEnabled = next) }
+    }
+
+    fun toggleFullScreenWeatherEffects() {
+        val next = !_uiState.value.fullScreenWeatherEffects
+        WeatherPreferences.saveFullScreenWeatherEffects(getApplication(), next)
+        _uiState.update { it.copy(fullScreenWeatherEffects = next) }
     }
 
     fun toggleHolidayCategory(category: HolidayCategory) {

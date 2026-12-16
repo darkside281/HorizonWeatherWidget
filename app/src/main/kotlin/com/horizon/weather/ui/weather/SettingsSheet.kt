@@ -90,6 +90,7 @@ fun TabbedSettingsSheet(
     widgetLocation: SavedLocation?,
     refreshIntervalMinutes: Int,
     seasonalDecorEnabled: Boolean,
+    fullScreenWeatherEffects: Boolean = false,
     enabledHolidayCategories: Set<HolidayCategory>,
     alertNotificationsEnabled: Boolean,
     majorWarningsEnabled: Boolean = alertNotificationsEnabled,
@@ -106,6 +107,7 @@ fun TabbedSettingsSheet(
     onSelectWidgetLocation: (SavedLocation?) -> Unit,
     onSelectRefreshInterval: (Int) -> Unit,
     onToggleSeasonalDecor: () -> Unit,
+    onToggleFullScreenWeatherEffects: () -> Unit = {},
     onToggleHolidayCategory: (HolidayCategory) -> Unit,
     onToggleAlertNotifications: () -> Unit,
     onToggleMajorWarnings: () -> Unit = onToggleAlertNotifications,
@@ -241,9 +243,11 @@ fun TabbedSettingsSheet(
                         )
                         2 -> SceneSettingsTab(
                             seasonalDecorEnabled = seasonalDecorEnabled,
+                            fullScreenWeatherEffects = fullScreenWeatherEffects,
                             enabledHolidayCategories = enabledHolidayCategories,
                             devAnimationBarEnabled = devAnimationBarEnabled,
                             onToggleSeasonalDecor = onToggleSeasonalDecor,
+                            onToggleFullScreenWeatherEffects = onToggleFullScreenWeatherEffects,
                             onToggleHolidayCategory = onToggleHolidayCategory,
                             onToggleDevAnimationBar = onToggleDevAnimationBar,
                         )
@@ -552,13 +556,23 @@ private fun WidgetsSettingsTab(
 @Composable
 private fun SceneSettingsTab(
     seasonalDecorEnabled: Boolean,
+    fullScreenWeatherEffects: Boolean,
     enabledHolidayCategories: Set<HolidayCategory>,
     devAnimationBarEnabled: Boolean,
     onToggleSeasonalDecor: () -> Unit,
+    onToggleFullScreenWeatherEffects: () -> Unit,
     onToggleHolidayCategory: (HolidayCategory) -> Unit,
     onToggleDevAnimationBar: () -> Unit,
 ) {
     SettingsSectionLabel("Living World Scene")
+    Spacer(modifier = Modifier.height(8.dp))
+
+    SettingsSwitchRow(
+        title = "Full-Screen Weather Effects",
+        subtitle = "Let rain, snow, sleet & hail fall across the whole screen (off keeps effects in the sky)",
+        checked = fullScreenWeatherEffects,
+        onToggle = onToggleFullScreenWeatherEffects,
+    )
     Spacer(modifier = Modifier.height(8.dp))
 
     SettingsSwitchRow(

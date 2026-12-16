@@ -1825,8 +1825,8 @@ private fun WindCompassTile(
                             cap = StrokeCap.Round,
                         )
                     }
-                    // Directional pointer triangle pointing along wind direction
-                    val rad = Math.toRadians(windDirectionDeg.toDouble() - 90.0)
+                    // Directional pointer triangle pointing where wind is blowing toward (+180°)
+                    val rad = Math.toRadians(((windDirectionDeg + 180) % 360).toDouble() - 90.0)
                     val tipR = ringR - 6f
                     val baseR = ringR - 15f
                     val tip = Offset(c.x + (cos(rad) * tipR).toFloat(), c.y + (sin(rad) * tipR).toFloat())
@@ -2577,9 +2577,11 @@ fun WindForecastCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    val blowingDeg = (snapshot.windDirectionDeg + 180) % 360
+                    val blowingCompass = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((blowingDeg + 22.5) / 45.0).toInt() % 8]
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("From", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, modifier = Modifier.width(82.dp))
-                        Text(snapshot.windCompass, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Blowing", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, modifier = Modifier.width(82.dp))
+                        Text(blowingCompass, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Speed", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp, modifier = Modifier.width(82.dp))
@@ -2624,8 +2626,8 @@ fun WindForecastCard(
                             style = Stroke(width = 2.4f),
                         )
 
-                        // Bright lime-yellow directional arrow pointing where wind is blowing
-                        val rad = Math.toRadians(snapshot.windDirectionDeg.toDouble() - 90.0)
+                        // Bright lime-yellow directional arrow pointing where wind is blowing toward (+180°)
+                        val rad = Math.toRadians(((snapshot.windDirectionDeg + 180) % 360).toDouble() - 90.0)
                         val tipR = outerR - 3f
                         val baseR = innerR + 6f
                         val tip = Offset(c.x + (cos(rad) * tipR).toFloat(), c.y + (sin(rad) * tipR).toFloat())
