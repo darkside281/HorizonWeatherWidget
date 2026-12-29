@@ -87,6 +87,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.horizon.weather.model.AlertSeverity
+import com.horizon.weather.model.DailyPoint
 import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherAlert
@@ -3112,6 +3113,216 @@ fun LunarCalendarDialog(
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WeekendOutlookCard(
+    daily: List<DailyPoint>,
+    palette: WeatherPalette,
+    unit: TempUnit,
+    windUnit: WindUnit = WindUnit.KMH,
+    onOpenDayHourly: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val today = remember { LocalDate.now() }
+    val weekendData = remember(daily, today) {
+        if (daily.size < 2) return@remember null
+        val dow = today.dayOfWeek
+        val (title, offsets) = when (dow) {
+            java.time.DayOfWeek.MONDAY -> "This Weekend" to listOf(4, 5, 6)
+            java.time.DayOfWeek.TUESDAY -> "This Weekend" to listOf(3, 4, 5)
+            java.time.DayOfWeek.WEDNESDAY -> "This Weekend" to listOf(2, 3, 4)
+            java.time.DayOfWeek.THURSDAY -> "This Weekend" to listOf(1, 2, 3)
+            java.time.DayOfWeek.FRIDAY -> "This Weekend" to listOf(0, 1, 2)
+            java.time.DayOfWeek.SATURDAY -> "This Weekend" to listOf(0, 1)
+            java.time.DayOfWeek.SUNDAY -> "Next Weekend" to listOf(5, 6, 7)
+        }
+        val items = offsets.mapNotNull { idx ->
+            val point = daily.getOrNull(idx) ?: return@mapNotNull null
+            val date = today.plusDays(idx.toLong())
+            val fullName = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.US)
+            val shortName = if (idx == 0) "Today" else date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US)
+            Triple(idx, date to (shortName to fullName), point)
+        }
+        if (items.isEmpty()) return@remember null
+
+        // Score each weekend day so we can highlight the nicest day in plain English
+        fun dayScore(p: DailyPoint): Int {
+            var score = 100 - p.precipChance
+            when (p.condition) {
+                WeatherCondition.SUNNY, WeatherCondition.GOLDEN_HOUR -> score += 28
+                WeatherCondition.PARTLY_CLOUDY -> score += 18
+                WeatherCondition.MOSTLY_CLOUDY -> score += 6
+                WeatherCondition.DRIZZLE, WeatherCondition.LIGHT_RAIN -> score -= 18
+                WeatherCondition.RAINY, WeatherCondition.SLEET -> score -= 32
+                WeatherCondition.THUNDERSTORM, WeatherCondition.HAIL, WeatherCondition.HEAVY_SNOW -> score -= 45
+                else -> Unit
+            }
+            if (p.windKmh >= 35) score -= 12
+            return score
+        }
+
+        val scored = items.map { it to dayScore(it.third) }
+        val best = scored.maxByOrNull { it.second }!!
+        val worst = scored.minByOrNull { it.second }!!
+        val bestIdx = if (items.size > 1 && (best.second - worst.second) >= 14) best.first.first else null
+
+        val allDry = items.all { it.third.precipChance < 30 }
+        val allWet = items.all { it.third.precipChance >= 50 }
+        val minLow = items.minOf { it.third.lowC }
+        val bestDayName = best.first.second.second.second
+        val worstDayName = worst.first.second.second.second
+
+        val verdict = when {
+            allDry -> {
+                val sunnyDays = items.any { it.third.condition == WeatherCondition.SUNNY || it.third.condition == WeatherCondition.PARTLY_CLOUDY }
+                val base = if (sunnyDays) {
+                    "Dry and bright weekend — $bestDayName looks the nicest at ${best.first.third.highC.formatTemp(unit)}${unit.symbol}."
+                } else {
+                    "Dry and settled weekend — highs around ${best.first.third.highC.formatTemp(unit)}${unit.symbol}."
+                }
+                if (minLow <= 1) "$base Chilly nights with frost possible." else base
+            }
+            allWet -> "Unsettled weekend with rain likely — keep a waterproof handy."
+            bestIdx != null && worst.first.third.precipChance >= 45 ->
+                "$bestDayName is the pick of the weekend — drier and brighter; rain likely $worstDayName."
+            bestIdx != null ->
+                "$bestDayName looks the best day of the weekend (high ${best.first.third.highC.formatTemp(unit)}${unit.symbol})."
+            else -> "Mixed conditions across the weekend — highs near ${best.first.third.highC.formatTemp(unit)}${unit.symbol}."
+        }
+
+        val dateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.US)
+        val rangeLabel = if (items.size >= 2) {
+            "${items.first().second.first.format(dateFmt)} – ${items.last().second.first.format(dateFmt)}"
+        } else {
+            items.first().second.first.format(dateFmt)
+        }
+
+        Triple(title to rangeLabel, verdict, bestIdx to items)
+    } ?: return
+
+    val (title, rangeLabel) = weekendData.first
+    val verdict = weekendData.second
+    val (bestIdx, items) = weekendData.third
+
+    GlassWeatherCard(palette = palette, modifier = modifier) {
+        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.WbSunny,
+                        contentDescription = null,
+                        tint = Color(0xFFFFD54F),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = rangeLabel,
+                    color = Color.White.copy(alpha = 0.68f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = verdict,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items.forEach { (dayIdx, meta, day) ->
+                    val shortName = meta.second.first
+                    val isBest = dayIdx == bestIdx
+                    val canOpenHourly = dayIdx in 0..6
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isBest) Color(0x2269F0AE) else Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isBest) Color(0x6669F0AE) else Color.White.copy(alpha = 0.14f),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(enabled = canOpenHourly) { onOpenDayHourly(dayIdx) },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = shortName,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                                if (isBest) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Best",
+                                        color = Color(0xFF69F0AE),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            WeatherGlyph(
+                                condition = day.condition,
+                                size = 26.dp,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${day.highC.formatTemp(unit)}° / ${day.lowC.formatTemp(unit)}°",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "☂ ${day.precipChance}%",
+                                color = if (day.precipChance >= 40) Color(0xFF7CE8FF) else Color.White.copy(alpha = 0.72f),
+                                fontSize = 11.sp,
+                                fontWeight = if (day.precipChance >= 40) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "${day.windKmh.formatWind(windUnit)} ${windUnit.speedLabel}",
+                                color = Color.White.copy(alpha = 0.62f),
+                                fontSize = 10.sp,
+                                maxLines = 1,
                             )
                         }
                     }

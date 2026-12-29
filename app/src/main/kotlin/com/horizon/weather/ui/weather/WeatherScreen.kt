@@ -740,6 +740,13 @@ fun WeatherScreenContent(
                             windUnit = state.windUnit,
                             onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
                         )
+                        WeekendOutlookCard(
+                            daily = snapshot.daily,
+                            palette = palette,
+                            unit = state.unit,
+                            windUnit = state.windUnit,
+                            onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
+                        )
                         InteractiveRadarCard(
                             snapshot = snapshot,
                             palette = palette,
@@ -810,6 +817,17 @@ fun WeatherScreenContent(
                 // 2. 10-day forecast card
                 Spacer(modifier = Modifier.height(14.dp))
                 DailyForecastCard(
+                    daily = snapshot.daily,
+                    palette = palette,
+                    unit = state.unit,
+                    windUnit = state.windUnit,
+                    onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                // 2b. This Weekend at a Glance card
+                Spacer(modifier = Modifier.height(14.dp))
+                WeekendOutlookCard(
                     daily = snapshot.daily,
                     palette = palette,
                     unit = state.unit,
