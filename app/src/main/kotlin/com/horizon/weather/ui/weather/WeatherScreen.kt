@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,15 +40,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EditLocationAlt
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,19 +70,25 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -86,20 +100,26 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.horizon.weather.R
 import com.horizon.weather.data.DemoWeatherFactory
 import com.horizon.weather.data.GitHubUpdateChecker
+import com.horizon.weather.data.BackupPreview
+import com.horizon.weather.data.BackupRestoreScope
 import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.UpdateCheckResult
+import com.horizon.weather.model.DetailTileId
 import com.horizon.weather.model.HolidayCategory
+import com.horizon.weather.model.OutdoorTileId
 import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.SavedLocation
 import com.horizon.weather.model.SeasonalEvent
 import kotlinx.coroutines.launch
 import com.horizon.weather.model.TempUnit
+import com.horizon.weather.model.WeatherCardId
 import com.horizon.weather.model.WeatherCondition
 import com.horizon.weather.model.WindUnit
 import com.horizon.weather.model.formatTemp
@@ -135,13 +155,14 @@ fun WeatherScreen(
         }
     }
 
-    var pendingNotifKind by remember { mutableIntStateOf(0) } // 1 = major, 2 = everyday
+    var pendingNotifKind by remember { mutableIntStateOf(0) } // 1 = major, 2 = everyday, 3 = morning
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         when (pendingNotifKind) {
             1 -> viewModel.setMajorWarningsEnabled(granted)
             2 -> viewModel.setEverydayAlertsEnabled(granted)
+            3 -> viewModel.setMorningSummaryEnabled(granted)
             else -> viewModel.setAlertNotificationsEnabled(granted)
         }
         pendingNotifKind = 0
@@ -173,6 +194,9 @@ fun WeatherScreen(
     val toggleEverydayAlerts = {
         requestOrToggleNotif(2, state.everydayAlertsEnabled, viewModel::setEverydayAlertsEnabled)
     }
+    val toggleMorningSummary = {
+        requestOrToggleNotif(3, state.morningSummaryEnabled, viewModel::setMorningSummaryEnabled)
+    }
     val toggleAlertNotifications = {
         requestOrToggleNotif(0, state.alertNotificationsEnabled, viewModel::setAlertNotificationsEnabled)
     }
@@ -186,6 +210,8 @@ fun WeatherScreen(
         onToggleAlertNotifications = toggleAlertNotifications,
         onToggleMajorWarnings = toggleMajorWarnings,
         onToggleEverydayAlerts = toggleEverydayAlerts,
+        onToggleMorningSummary = toggleMorningSummary,
+        onSetMorningSummaryTime = viewModel::setMorningSummaryTime,
         onSwipeLocation = viewModel::selectAdjacentLocation,
         onRefresh = {
             if (state.locationMode == LocationMode.AUTOMATIC) triggerGpsLookup() else viewModel.refreshLiveWeather()
@@ -205,6 +231,23 @@ fun WeatherScreen(
         onToggleDevAnimationBar = viewModel::toggleDevAnimationBar,
         onToggleSeasonalDecor = viewModel::toggleSeasonalDecor,
         onToggleFullScreenWeatherEffects = viewModel::toggleFullScreenWeatherEffects,
+        onToggleLayoutLocked = viewModel::toggleLayoutLocked,
+        onToggleCardVisibility = viewModel::toggleCardVisibility,
+        onMoveCard = viewModel::moveCard,
+        onMoveTabletCard = viewModel::moveTabletCard,
+        onNudgeTabletCard = viewModel::nudgeTabletCard,
+        onToggleDetailTileVisibility = viewModel::toggleDetailTileVisibility,
+        onMoveDetailTile = viewModel::moveDetailTile,
+        onToggleOutdoorTileVisibility = viewModel::toggleOutdoorTileVisibility,
+        onMoveOutdoorTile = viewModel::moveOutdoorTile,
+        onResetCardLayout = viewModel::resetCardLayout,
+        onSaveLayoutPreset = viewModel::saveLayoutPreset,
+        onApplyLayoutPreset = viewModel::applyLayoutPreset,
+        onDeleteLayoutPreset = viewModel::deleteLayoutPreset,
+        onExportBackup = viewModel::exportSettingsBackup,
+        onInspectBackup = viewModel::inspectSettingsBackup,
+        onImportBackup = viewModel::importSettingsBackup,
+        onResetAllSettings = viewModel::resetAllSettings,
         onToggleHolidayCategory = viewModel::toggleHolidayCategory,
         onSetAnimationOverride = viewModel::setAnimationOverride,
         onToggleNightOverride = viewModel::toggleNightOverride,
@@ -235,6 +278,8 @@ fun WeatherScreenContent(
     onToggleAlertNotifications: () -> Unit = {},
     onToggleMajorWarnings: () -> Unit = {},
     onToggleEverydayAlerts: () -> Unit = {},
+    onToggleMorningSummary: () -> Unit = {},
+    onSetMorningSummaryTime: (Int, Int) -> Unit = { _, _ -> },
     onSwipeLocation: (Int) -> Unit = {},
     onRefresh: () -> Unit,
     onUseGps: () -> Unit = {},
@@ -246,6 +291,23 @@ fun WeatherScreenContent(
     onToggleDevAnimationBar: () -> Unit = {},
     onToggleSeasonalDecor: () -> Unit = {},
     onToggleFullScreenWeatherEffects: () -> Unit = {},
+    onToggleLayoutLocked: () -> Unit = {},
+    onToggleCardVisibility: (WeatherCardId) -> Unit = {},
+    onMoveCard: (Int, Int) -> Unit = { _, _ -> },
+    onMoveTabletCard: (WeatherCardId, Boolean, WeatherCardId?, Boolean) -> Unit = { _, _, _, _ -> },
+    onNudgeTabletCard: (WeatherCardId, Boolean) -> Unit = { _, _ -> },
+    onToggleDetailTileVisibility: (DetailTileId) -> Unit = {},
+    onMoveDetailTile: (Int, Int) -> Unit = { _, _ -> },
+    onToggleOutdoorTileVisibility: (OutdoorTileId) -> Unit = {},
+    onMoveOutdoorTile: (Int, Int) -> Unit = { _, _ -> },
+    onResetCardLayout: () -> Unit = {},
+    onSaveLayoutPreset: (String) -> Unit = {},
+    onApplyLayoutPreset: (String) -> Unit = {},
+    onDeleteLayoutPreset: (String) -> Unit = {},
+    onExportBackup: () -> String = { "" },
+    onInspectBackup: (String) -> Result<BackupPreview> = { Result.failure(IllegalStateException()) },
+    onImportBackup: (String, BackupRestoreScope) -> Result<Unit> = { _, _ -> Result.success(Unit) },
+    onResetAllSettings: () -> Unit = {},
     onToggleHolidayCategory: (HolidayCategory) -> Unit = {},
     onSetAnimationOverride: (WeatherCondition?) -> Unit = {},
     onToggleNightOverride: () -> Unit = {},
@@ -667,18 +729,478 @@ fun WeatherScreenContent(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Smart conversational Weather Brief right above Hourly Forecast
-            WeatherBriefCard(
-                snapshot = snapshot,
-                unit = state.unit,
-                windUnit = state.windUnit,
-                palette = palette,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Spacer(modifier = Modifier.height(14.dp))
+            fun isCardVisible(card: WeatherCardId): Boolean =
+                card !in state.hiddenCards && when (card) {
+                    WeatherCardId.TODAYS_TEMP -> snapshot.yesterdayTempDiffC != null
+                    WeatherCardId.HISTORICAL_DAY -> snapshot.lastYearYear != null
+                    else -> true
+                }
+
+            val visibleCards = state.cardOrder.filter(::isCardVisible)
+            val tabletLeftVisible = state.tabletLeftCards.filter(::isCardVisible)
+            val tabletRightVisible = state.tabletRightCards.filter(::isCardVisible)
+
+            // On-screen drag-to-reorder state with real boundsInWindow() above/below & column-end drop targets
+            var draggedHomeCard by remember { mutableStateOf<WeatherCardId?>(null) }
+            var homeDragX by remember { mutableFloatStateOf(0f) }
+            var homeDragY by remember { mutableFloatStateOf(0f) }
+            var hoveredTargetCard by remember { mutableStateOf<WeatherCardId?>(null) }
+            var hoveredInsertAfter by remember { mutableStateOf(false) }
+            var hoveredColumnEndRight by remember { mutableStateOf<Boolean?>(null) }
+            val cardBounds = remember { mutableStateMapOf<WeatherCardId, Rect>() }
+            var leftEndBounds by remember { mutableStateOf<Rect?>(null) }
+            var rightEndBounds by remember { mutableStateOf<Rect?>(null) }
+            val latestOrder by rememberUpdatedState(state.cardOrder)
+            val latestTabletRight by rememberUpdatedState(state.tabletRightCards)
+
+            fun updateDropHover(dragging: WeatherCardId, dx: Float, dy: Float) {
+                val origin = cardBounds[dragging] ?: return
+                val fingerPoint = Offset(origin.center.x + dx, origin.top + 44f + dy)
+                if (isTablet) {
+                    if (leftEndBounds?.contains(fingerPoint) == true) {
+                        hoveredTargetCard = null
+                        hoveredColumnEndRight = false
+                        return
+                    }
+                    if (rightEndBounds?.contains(fingerPoint) == true) {
+                        hoveredTargetCard = null
+                        hoveredColumnEndRight = true
+                        return
+                    }
+                }
+                hoveredColumnEndRight = null
+                // 1. Direct hit inside another visible card's bounds
+                val activeIds = if (isTablet) (tabletLeftVisible + tabletRightVisible).toSet() else visibleCards.toSet()
+                val direct = cardBounds.entries.firstOrNull { (id, rect) ->
+                    id != dragging && id in activeIds && rect.contains(fingerPoint)
+                }
+                if (direct != null) {
+                    hoveredTargetCard = direct.key
+                    hoveredInsertAfter = fingerPoint.y > direct.value.center.y
+                    return
+                }
+                // 2. Nearest card (or bottom of the column the finger is in on tablet)
+                val nearest = cardBounds.entries
+                    .filter { it.key != dragging && it.key in activeIds }
+                    .minByOrNull { (_, rect) ->
+                        val cx = rect.center.x - fingerPoint.x
+                        val cy = rect.center.y - fingerPoint.y
+                        cx * cx + cy * cy
+                    }
+                if (nearest != null) {
+                    // If on tablet and finger is well below the lowest card in that column, drop at column end
+                    val isRight = nearest.key in latestTabletRight
+                    val colEndRect = if (isRight) rightEndBounds else leftEndBounds
+                    if (isTablet && colEndRect != null && fingerPoint.y > nearest.value.bottom + 24f) {
+                        hoveredTargetCard = null
+                        hoveredColumnEndRight = isRight
+                    } else {
+                        hoveredTargetCard = nearest.key
+                        hoveredInsertAfter = fingerPoint.y > nearest.value.center.y
+                    }
+                }
+            }
+
+            if (!state.isLayoutLocked) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xCC0D2342),
+                    border = BorderStroke(1.dp, Color(0xFF39C4F0).copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LockOpen,
+                            contentDescription = null,
+                            tint = Color(0xFF7CE8FF),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Edit Layout Mode",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Drag ≡ headers to move tiles, or tap Lock when done",
+                                color = Color.White.copy(alpha = 0.74f),
+                                fontSize = 11.sp,
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onResetCardLayout),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.RestartAlt,
+                                    contentDescription = "Reset layout",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Reset", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF39C4F0),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onToggleLayoutLocked),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = "Lock layout",
+                                    tint = Color(0xFF07182E),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Lock", color = Color(0xFF07182E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            @Composable
+            fun RenderRawCard(card: WeatherCardId, cardModifier: Modifier) {
+                when (card) {
+                    WeatherCardId.WEATHER_BRIEF -> WeatherBriefCard(
+                        snapshot = snapshot,
+                        unit = state.unit,
+                        windUnit = state.windUnit,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.HOURLY_FORECAST -> HourlyForecastCard(
+                        snapshot = snapshot,
+                        palette = palette,
+                        unit = state.unit,
+                        onOpen48Hour = { hourlyDialogDay = 0 },
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.TODAYS_TEMP -> TodaysTemperatureCard(
+                        snapshot = snapshot,
+                        unit = state.unit,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.HISTORICAL_DAY -> HistoricalDayCard(
+                        snapshot = snapshot,
+                        unit = state.unit,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.OUTDOOR_COMFORT -> OutdoorActivityCard(
+                        snapshot = snapshot,
+                        windUnit = state.windUnit,
+                        palette = palette,
+                        tileOrder = state.outdoorTileOrder,
+                        hiddenTiles = state.hiddenOutdoorTiles,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.WIND_FORECAST -> WindForecastCard(
+                        snapshot = snapshot,
+                        windUnit = state.windUnit,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.DAILY_FORECAST -> DailyForecastCard(
+                        daily = snapshot.daily,
+                        palette = palette,
+                        unit = state.unit,
+                        windUnit = state.windUnit,
+                        onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.WEEKEND_OUTLOOK -> WeekendOutlookCard(
+                        daily = snapshot.daily,
+                        palette = palette,
+                        unit = state.unit,
+                        windUnit = state.windUnit,
+                        onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.PRECIPITATION -> PrecipitationCard(
+                        snapshot = snapshot,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.LIVE_RADAR -> InteractiveRadarCard(
+                        snapshot = snapshot,
+                        palette = palette,
+                        onOpenFullscreen = { isRadarFullscreen = true },
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.AIR_QUALITY -> AirQualityPollenCard(
+                        snapshot = snapshot,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.SUN_MOON -> SunMoonCard(
+                        snapshot = snapshot,
+                        palette = palette,
+                        modifier = cardModifier,
+                    )
+                    WeatherCardId.DETAIL_TILES -> ExpandedMetricsGrid(
+                        snapshot = snapshot,
+                        palette = palette,
+                        unit = state.unit,
+                        windUnit = state.windUnit,
+                        tileOrder = state.detailTileOrder,
+                        hiddenTiles = state.hiddenDetailTiles,
+                        modifier = cardModifier,
+                    )
+                }
+            }
+
+            @Composable
+            fun RenderWeatherCard(card: WeatherCardId, cardModifier: Modifier) {
+                if (state.isLayoutLocked) {
+                    RenderRawCard(card, cardModifier)
+                } else {
+                    val isDragging = draggedHomeCard == card
+                    val isDropTarget = hoveredTargetCard == card && draggedHomeCard != null && draggedHomeCard != card
+                    val isDraggableOnTablet = !isTablet || card != WeatherCardId.WEATHER_BRIEF
+                    val (canMoveUp, canMoveDown) = if (isTablet) {
+                        val colList = if (card in state.tabletRightCards) state.tabletRightCards else state.tabletLeftCards
+                        val colIdx = colList.indexOf(card)
+                        (colIdx > 0) to (colIdx in 0 until colList.lastIndex)
+                    } else {
+                        val orderIdx = state.cardOrder.indexOf(card)
+                        (orderIdx > 0) to (orderIdx in 0 until state.cardOrder.lastIndex)
+                    }
+                    Column(
+                        modifier = cardModifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                if (!isDragging) {
+                                    cardBounds[card] = coords.boundsInWindow()
+                                }
+                            }
+                            .zIndex(if (isDragging) 2f else 0f)
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationX = homeDragX
+                                    translationY = homeDragY
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                    alpha = 0.92f
+                                }
+                            },
+                    ) {
+                        if (isDropTarget && !hoveredInsertAfter) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 6.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF69F0AE)),
+                            )
+                        }
+                        // Compact drag & edit handle header right above each tile when unlocked
+                        Surface(
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 8.dp, bottomEnd = 8.dp),
+                            color = when {
+                                isDragging -> Color(0xE61A3E6E)
+                                isDropTarget -> Color(0xE6124B6E)
+                                else -> Color(0xB80E2240)
+                            },
+                            border = BorderStroke(
+                                width = if (isDragging || isDropTarget) 2.dp else 1.dp,
+                                color = when {
+                                    isDropTarget -> Color(0xFF69F0AE)
+                                    isDragging -> Color(0xFF39C4F0)
+                                    else -> Color(0xFF39C4F0).copy(alpha = 0.45f)
+                                },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp)
+                                .pointerInput(card, isDraggableOnTablet) {
+                                    if (!isDraggableOnTablet) return@pointerInput
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            draggedHomeCard = card
+                                            homeDragX = 0f
+                                            homeDragY = 0f
+                                            hoveredTargetCard = null
+                                            hoveredColumnEndRight = null
+                                        },
+                                        onDragEnd = {
+                                            if (isTablet) {
+                                                val endColRight = hoveredColumnEndRight
+                                                val target = hoveredTargetCard
+                                                if (endColRight != null) {
+                                                    onMoveTabletCard(card, endColRight, null, true)
+                                                } else if (target != null && target != card) {
+                                                    val targetInRight = target in latestTabletRight
+                                                    onMoveTabletCard(card, targetInRight, target, hoveredInsertAfter)
+                                                }
+                                            } else {
+                                                val target = hoveredTargetCard
+                                                val fromIdx = latestOrder.indexOf(card)
+                                                val rawTo = if (target != null) latestOrder.indexOf(target) else -1
+                                                if (fromIdx >= 0 && rawTo >= 0 && fromIdx != rawTo) {
+                                                    val toIdx = when {
+                                                        hoveredInsertAfter && fromIdx < rawTo -> rawTo
+                                                        hoveredInsertAfter && fromIdx > rawTo -> (rawTo + 1).coerceAtMost(latestOrder.lastIndex)
+                                                        !hoveredInsertAfter && fromIdx < rawTo -> (rawTo - 1).coerceAtLeast(0)
+                                                        else -> rawTo
+                                                    }
+                                                    onMoveCard(fromIdx, toIdx)
+                                                }
+                                            }
+                                            draggedHomeCard = null
+                                            hoveredTargetCard = null
+                                            hoveredColumnEndRight = null
+                                            homeDragX = 0f
+                                            homeDragY = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggedHomeCard = null
+                                            hoveredTargetCard = null
+                                            hoveredColumnEndRight = null
+                                            homeDragX = 0f
+                                            homeDragY = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            homeDragX += if (isTablet) dragAmount.x else 0f
+                                            homeDragY += dragAmount.y
+                                            updateDropHover(card, homeDragX, homeDragY)
+                                        },
+                                    )
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = "Drag ${card.label}",
+                                    tint = if (isDropTarget) Color(0xFF69F0AE) else Color(0xFF7CE8FF),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = when {
+                                        isDropTarget -> if (hoveredInsertAfter) "Insert below ${card.label}" else "Insert above ${card.label}"
+                                        isDragging && hoveredColumnEndRight != null ->
+                                            "${card.label}  →  Bottom of ${if (hoveredColumnEndRight == true) "Right" else "Left"}"
+                                        isDragging && hoveredTargetCard != null ->
+                                            "${card.label}  →  ${if (hoveredInsertAfter) "below" else "above"} ${hoveredTargetCard!!.label}"
+                                        else -> card.label
+                                    },
+                                    color = when {
+                                        isDropTarget -> Color(0xFF69F0AE)
+                                        isDragging -> Color(0xFF7CE8FF)
+                                        else -> Color.White
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(
+                                    onClick = {
+                                        if (isTablet) {
+                                            if (canMoveUp) onNudgeTabletCard(card, true)
+                                        } else {
+                                            val idx = state.cardOrder.indexOf(card)
+                                            if (idx > 0) onMoveCard(idx, idx - 1)
+                                        }
+                                    },
+                                    enabled = canMoveUp,
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                                        contentDescription = "Move up",
+                                        tint = if (canMoveUp) Color.White else Color.White.copy(alpha = 0.25f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (isTablet) {
+                                            if (canMoveDown) onNudgeTabletCard(card, false)
+                                        } else {
+                                            val idx = state.cardOrder.indexOf(card)
+                                            if (idx in 0 until state.cardOrder.lastIndex) onMoveCard(idx, idx + 1)
+                                        }
+                                    },
+                                    enabled = canMoveDown,
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "Move down",
+                                        tint = if (canMoveDown) Color.White else Color.White.copy(alpha = 0.25f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onToggleCardVisibility(card) },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.VisibilityOff,
+                                        contentDescription = "Hide ${card.label}",
+                                        tint = Color(0xFFFFAB91),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                        RenderRawCard(card, Modifier)
+                        if (isDropTarget && hoveredInsertAfter) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF69F0AE)),
+                            )
+                        }
+                    }
+                }
+            }
 
             if (isTablet) {
-                // Balanced 2-column tablet grid so left & right columns end at matching heights
+                if (isCardVisible(WeatherCardId.WEATHER_BRIEF)) {
+                    RenderWeatherCard(WeatherCardId.WEATHER_BRIEF, Modifier.padding(horizontal = 16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -690,194 +1212,68 @@ fun WeatherScreenContent(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        HourlyForecastCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                            unit = state.unit,
-                            onOpen48Hour = { hourlyDialogDay = 0 },
-                        )
-                        if (snapshot.yesterdayTempDiffC != null) {
-                            TodaysTemperatureCard(
-                                snapshot = snapshot,
-                                unit = state.unit,
-                                palette = palette,
-                            )
+                        tabletLeftVisible.forEach { card -> RenderWeatherCard(card, Modifier) }
+                        if (!state.isLayoutLocked) {
+                            val active = hoveredColumnEndRight == false
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (active) Color(0x3D69F0AE) else Color.White.copy(alpha = 0.06f),
+                                border = BorderStroke(
+                                    width = if (active) 2.dp else 1.dp,
+                                    color = if (active) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.22f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .onGloballyPositioned { leftEndBounds = it.boundsInWindow() },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = if (active) "Drop at bottom of Left column" else "Drop zone — Left column",
+                                        color = if (active) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.55f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
                         }
-                        if (snapshot.lastYearYear != null) {
-                            HistoricalDayCard(
-                                snapshot = snapshot,
-                                unit = state.unit,
-                                palette = palette,
-                            )
-                        }
-                        OutdoorActivityCard(
-                            snapshot = snapshot,
-                            windUnit = state.windUnit,
-                            palette = palette,
-                        )
-                        WindForecastCard(
-                            snapshot = snapshot,
-                            windUnit = state.windUnit,
-                            palette = palette,
-                        )
-                        PrecipitationCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                        )
-                        SunMoonCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                        )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        DailyForecastCard(
-                            daily = snapshot.daily,
-                            palette = palette,
-                            unit = state.unit,
-                            windUnit = state.windUnit,
-                            onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
-                        )
-                        WeekendOutlookCard(
-                            daily = snapshot.daily,
-                            palette = palette,
-                            unit = state.unit,
-                            windUnit = state.windUnit,
-                            onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
-                        )
-                        InteractiveRadarCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                            onOpenFullscreen = { isRadarFullscreen = true },
-                        )
-                        AirQualityPollenCard(
-                            snapshot = snapshot,
-                            palette = palette,
-                        )
-                        ExpandedMetricsGrid(
-                            snapshot = snapshot,
-                            palette = palette,
-                            unit = state.unit,
-                            windUnit = state.windUnit,
-                        )
+                        tabletRightVisible.forEach { card -> RenderWeatherCard(card, Modifier) }
+                        if (!state.isLayoutLocked) {
+                            val active = hoveredColumnEndRight == true
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (active) Color(0x3D69F0AE) else Color.White.copy(alpha = 0.06f),
+                                border = BorderStroke(
+                                    width = if (active) 2.dp else 1.dp,
+                                    color = if (active) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.22f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(64.dp)
+                                    .onGloballyPositioned { rightEndBounds = it.boundsInWindow() },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = if (active) "Drop at bottom of Right column" else "Drop zone — Right column",
+                                        color = if (active) Color(0xFF69F0AE) else Color.White.copy(alpha = 0.55f),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             } else {
-                // 1. Hourly forecast card (overlapping the horizon hills)
-                HourlyForecastCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    unit = state.unit,
-                    onOpen48Hour = { hourlyDialogDay = 0 },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 1a. Today's Temperature comparison card
-                if (snapshot.yesterdayTempDiffC != null) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    TodaysTemperatureCard(
-                        snapshot = snapshot,
-                        unit = state.unit,
-                        palette = palette,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                visibleCards.forEachIndexed { idx, card ->
+                    if (idx > 0) Spacer(modifier = Modifier.height(14.dp))
+                    RenderWeatherCard(card, Modifier.padding(horizontal = 16.dp))
                 }
-
-                // 1a2. On This Day Last Year historical temperatures
-                if (snapshot.lastYearYear != null) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HistoricalDayCard(
-                        snapshot = snapshot,
-                        unit = state.unit,
-                        palette = palette,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-
-                // 1b. Outdoor Activity & Comfort Card
-                Spacer(modifier = Modifier.height(14.dp))
-                OutdoorActivityCard(
-                    snapshot = snapshot,
-                    windUnit = state.windUnit,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 1c. Full-Width Wind Card with Calm -> Hurricane Force scale
-                Spacer(modifier = Modifier.height(14.dp))
-                WindForecastCard(
-                    snapshot = snapshot,
-                    windUnit = state.windUnit,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 2. 10-day forecast card
-                Spacer(modifier = Modifier.height(14.dp))
-                DailyForecastCard(
-                    daily = snapshot.daily,
-                    palette = palette,
-                    unit = state.unit,
-                    windUnit = state.windUnit,
-                    onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 2b. This Weekend at a Glance card
-                Spacer(modifier = Modifier.height(14.dp))
-                WeekendOutlookCard(
-                    daily = snapshot.daily,
-                    palette = palette,
-                    unit = state.unit,
-                    windUnit = state.windUnit,
-                    onOpenDayHourly = { dayIdx -> hourlyDialogDay = dayIdx },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 3. Precipitation bar chart card
-                Spacer(modifier = Modifier.height(14.dp))
-                PrecipitationCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 4. Interactive Live Weather Radar card
-                Spacer(modifier = Modifier.height(14.dp))
-                InteractiveRadarCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    onOpenFullscreen = { isRadarFullscreen = true },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // Air Quality & Pollen card
-                Spacer(modifier = Modifier.height(14.dp))
-                AirQualityPollenCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // Sunrise / Sunset & Moon Phase card
-                Spacer(modifier = Modifier.height(14.dp))
-                SunMoonCard(
-                    snapshot = snapshot,
-                    palette = palette,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-
-                // 3x2 Expanded Weather details grid (Wind & Gusts, Pressure, Humidity, UV, Visibility, Feels Like)
-                Spacer(modifier = Modifier.height(14.dp))
-                ExpandedMetricsGrid(
-                    snapshot = snapshot,
-                    palette = palette,
-                    unit = state.unit,
-                    windUnit = state.windUnit,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
             }
             }
         }
@@ -910,10 +1306,21 @@ fun WeatherScreenContent(
                 refreshIntervalMinutes = state.refreshIntervalMinutes,
                 seasonalDecorEnabled = state.seasonalDecorEnabled,
                 fullScreenWeatherEffects = state.fullScreenWeatherEffects,
+                cardOrder = state.cardOrder,
+                hiddenCards = state.hiddenCards,
+                detailTileOrder = state.detailTileOrder,
+                hiddenDetailTiles = state.hiddenDetailTiles,
+                outdoorTileOrder = state.outdoorTileOrder,
+                hiddenOutdoorTiles = state.hiddenOutdoorTiles,
+                isLayoutLocked = state.isLayoutLocked,
+                layoutPresets = state.layoutPresets,
                 enabledHolidayCategories = state.enabledHolidayCategories,
                 alertNotificationsEnabled = state.alertNotificationsEnabled,
                 majorWarningsEnabled = state.majorWarningsEnabled,
                 everydayAlertsEnabled = state.everydayAlertsEnabled,
+                morningSummaryEnabled = state.morningSummaryEnabled,
+                morningSummaryHour = state.morningSummaryHour,
+                morningSummaryMinute = state.morningSummaryMinute,
                 devAnimationBarEnabled = state.devAnimationBarEnabled,
                 widgetShowClock = state.widgetShowClock,
                 widgetTextScale = state.widgetTextScale,
@@ -927,10 +1334,27 @@ fun WeatherScreenContent(
                 onSelectRefreshInterval = onSelectRefreshInterval,
                 onToggleSeasonalDecor = onToggleSeasonalDecor,
                 onToggleFullScreenWeatherEffects = onToggleFullScreenWeatherEffects,
+                onToggleLayoutLocked = onToggleLayoutLocked,
+                onToggleCardVisibility = onToggleCardVisibility,
+                onMoveCard = onMoveCard,
+                onToggleDetailTileVisibility = onToggleDetailTileVisibility,
+                onMoveDetailTile = onMoveDetailTile,
+                onToggleOutdoorTileVisibility = onToggleOutdoorTileVisibility,
+                onMoveOutdoorTile = onMoveOutdoorTile,
+                onResetCardLayout = onResetCardLayout,
+                onSaveLayoutPreset = onSaveLayoutPreset,
+                onApplyLayoutPreset = onApplyLayoutPreset,
+                onDeleteLayoutPreset = onDeleteLayoutPreset,
+                onExportBackup = onExportBackup,
+                onInspectBackup = onInspectBackup,
+                onImportBackup = onImportBackup,
+                onResetAllSettings = onResetAllSettings,
                 onToggleHolidayCategory = onToggleHolidayCategory,
                 onToggleAlertNotifications = onToggleAlertNotifications,
                 onToggleMajorWarnings = onToggleMajorWarnings,
                 onToggleEverydayAlerts = onToggleEverydayAlerts,
+                onToggleMorningSummary = onToggleMorningSummary,
+                onSetMorningSummaryTime = onSetMorningSummaryTime,
                 onToggleDevAnimationBar = onToggleDevAnimationBar,
                 onToggleWidgetShowClock = onToggleWidgetShowClock,
                 onSetWidgetTextScale = onSetWidgetTextScale,

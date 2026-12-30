@@ -20,6 +20,7 @@ import com.horizon.weather.data.LocationMode
 import com.horizon.weather.data.OpenMeteoRepository
 import com.horizon.weather.data.WeatherPreferences
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 /**
@@ -191,5 +192,64 @@ object WidgetRefreshScheduler {
             if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request,
         )
+    }
+}
+
+class MorningSummaryWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        if (!WeatherPreferences.loadMorningSummaryEnabled(applicationContext)) {
+            return Result.success()
+        }
+        // Fetch fresh forecast if possible so the morning summary reflects today's latest data
+        runCatching { WeatherBackgroundUpdater.refreshNow(applicationContext) }
+        val snap = WeatherPreferences.loadSnapshotOrNull(applicationContext)
+        WeatherNotificationHelper.showMorningSummary(applicationContext, snap)
+        // Schedule tomorrow's morning summary
+        MorningSummaryScheduler.schedule(applicationContext, forTomorrow = true)
+        return Result.success()
+    }
+}
+
+object MorningSummaryScheduler {
+    private const val UNIQUE_MORNING_WORK_NAME = "horizon_morning_summary_daily"
+
+    fun schedule(context: Context, forTomorrow: Boolean = false) {
+        val wm = WorkManager.getInstance(context)
+        if (!WeatherPreferences.loadMorningSummaryEnabled(context)) {
+            wm.cancelUniqueWork(UNIQUE_MORNING_WORK_NAME)
+            return
+        }
+        val hour = WeatherPreferences.loadMorningSummaryHour(context)
+        val minute = WeatherPreferences.loadMorningSummaryMinute(context)
+
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (forTomorrow || timeInMillis <= now.timeInMillis + 60_000L) {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+        val delayMs = (target.timeInMillis - now.timeInMillis).coerceAtLeast(60_000L)
+
+        val request = OneTimeWorkRequestBuilder<MorningSummaryWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .build()
+
+        wm.enqueueUniqueWork(
+            UNIQUE_MORNING_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
+    fun cancel(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_MORNING_WORK_NAME)
     }
 }

@@ -206,6 +206,54 @@ enum class WeatherCondition(val label: String, val shortLabel: String) {
 }
 
 @Serializable
+enum class WeatherCardId(val label: String, val subtitle: String) {
+    WEATHER_BRIEF("Weather Brief", "One-line summary & expandable bullets"),
+    HOURLY_FORECAST("Hourly Forecast", "Next hours curve & 7-day breakdown"),
+    TODAYS_TEMP("Today's Temperature", "Warmer or cooler vs. yesterday"),
+    HISTORICAL_DAY("On This Day Last Year", "Historical high & low comparison"),
+    OUTDOOR_COMFORT("Outdoor & Comfort", "Umbrella, Stargazing, Running, Laundry & Driving"),
+    WIND_FORECAST("Wind: Next Hour", "Compass, blowing direction & strength scale"),
+    DAILY_FORECAST("10-Day Forecast", "Daily highs, lows, rain & wind"),
+    WEEKEND_OUTLOOK("This Weekend", "Friday–Sunday outlook & best day pick"),
+    PRECIPITATION("Precipitation & Rain Timing", "Hourly mm bars & umbrella timing"),
+    LIVE_RADAR("Live Weather Radar", "Interactive map layers & full-screen view"),
+    AIR_QUALITY("Air Quality & Pollen", "Plain-English dust, fumes & pollen levels"),
+    SUN_MOON("Sun & Moon", "Daylight/night arcs & 28-day lunar calendar"),
+    DETAIL_TILES("Detail Tiles Grid", "UV, Humidity, Wind, Dew Point, Pressure & Visibility");
+
+    companion object {
+        val defaultOrder: List<WeatherCardId> = entries.toList()
+    }
+}
+
+@Serializable
+enum class DetailTileId(val label: String) {
+    UV_INDEX("UV Index"),
+    HUMIDITY("Humidity"),
+    WIND("Wind Compass"),
+    DEW_POINT("Dew Point"),
+    PRESSURE("Pressure"),
+    VISIBILITY("Visibility");
+
+    companion object {
+        val defaultOrder: List<DetailTileId> = entries.toList()
+    }
+}
+
+@Serializable
+enum class OutdoorTileId(val label: String) {
+    UMBRELLA("Umbrella"),
+    STARGAZING("Stargazing"),
+    RUNNING("Running"),
+    LAUNDRY("Laundry"),
+    DRIVING("Driving");
+
+    companion object {
+        val defaultOrder: List<OutdoorTileId> = entries.toList()
+    }
+}
+
+@Serializable
 enum class AlertSeverity(val label: String) {
     YELLOW("Yellow Warning"),
     AMBER("Amber Warning"),

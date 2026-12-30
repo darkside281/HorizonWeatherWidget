@@ -181,6 +181,9 @@ fun IllustratedLandscapeCanvas(
         val stormClock = if (isAppResumed) stormClockState.value else 0f
         val w = size.width
         val h = size.height
+        // Reference unit keeps cabin, sun, moon, clouds & trees crisp on wide tablets (identical to w on phones)
+        val u = minOf(w, h * 0.85f)
+        val isWideScreen = w > h * 1.05f
         val effectiveNight = !isDay || condition == WeatherCondition.CLEAR_NIGHT
         val isHeavySnow = condition == WeatherCondition.HEAVY_SNOW
         val isSnowy = condition == WeatherCondition.SNOWY || isHeavySnow
@@ -232,7 +235,7 @@ fun IllustratedLandscapeCanvas(
                 }
                 drawLiveMoonPhase(
                     center = Offset(moonX, moonY),
-                    radius = w * 0.062f,
+                    radius = u * 0.062f,
                     skyColor = palette.skyTop,
                     phaseName = moonPhaseName,
                     illuminationPct = moonIllumination,
@@ -249,14 +252,14 @@ fun IllustratedLandscapeCanvas(
                     y = h * (0.40f - sin(sunProg * PI).toFloat() * 0.23f),
                 )
                 drawSunbeams(sunCenter, w, h)
-                drawSunWithHalo(sunCenter, w * 0.080f, palette.celestialGlow)
+                drawSunWithHalo(sunCenter, u * 0.080f, palette.celestialGlow)
                 drawGlidingBirds(w, h, drift)
             }
             WeatherCondition.GOLDEN_HOUR -> {
                 val sunsetX = w * (0.44f + daylightProgress.coerceIn(0f, 1f) * 0.12f)
                 val sunsetCenter = Offset(sunsetX, h * 0.55f)
                 drawSunbeams(sunsetCenter, w, h)
-                drawSunWithHalo(sunsetCenter, w * 0.105f, palette.celestialGlow)
+                drawSunWithHalo(sunsetCenter, u * 0.105f, palette.celestialGlow)
                 drawGlidingBirds(w, h, drift)
             }
             WeatherCondition.PARTLY_CLOUDY -> {
@@ -266,7 +269,7 @@ fun IllustratedLandscapeCanvas(
                         x = w * (0.14f + sunProg * 0.72f),
                         y = h * (0.40f - sin(sunProg * PI).toFloat() * 0.23f),
                     )
-                    drawSunWithHalo(sunCenter, w * 0.072f, palette.celestialGlow)
+                    drawSunWithHalo(sunCenter, u * 0.072f, palette.celestialGlow)
                 }
             }
             WeatherCondition.THUNDERSTORM -> {
@@ -383,7 +386,7 @@ fun IllustratedLandscapeCanvas(
                         drawCloudCluster(
                             centerX = ((w * xFrac + drift * backSpan) % backSpan) - backOffset,
                             centerY = h * yFrac,
-                            scale = w * scaleFrac,
+                            scale = u * scaleFrac,
                             color = backColor.copy(alpha = (cloudAlpha * if (isOvercast) 0.85f else 0.68f).coerceAtMost(0.92f)),
                         )
                     }
@@ -401,7 +404,7 @@ fun IllustratedLandscapeCanvas(
                         drawCloudCluster(
                             centerX = ((w * xFrac + drift * cloudSpan) % cloudSpan) - cloudOffset,
                             centerY = h * yFrac,
-                            scale = w * scaleFrac,
+                            scale = u * scaleFrac,
                             color = cloudColor.copy(alpha = (cloudAlpha * alphaMul).coerceAtMost(0.90f)),
                         )
                     }
@@ -416,7 +419,7 @@ fun IllustratedLandscapeCanvas(
                         drawCloudCluster(
                             centerX = ((w * xFrac + drift * cloudSpan) % cloudSpan) - cloudOffset,
                             centerY = h * yFrac,
-                            scale = w * scaleFrac,
+                            scale = u * scaleFrac,
                             color = cloudColor.copy(alpha = cloudAlpha * if (idx % 2 == 0) 1f else 0.82f),
                         )
                     }
@@ -424,20 +427,20 @@ fun IllustratedLandscapeCanvas(
                     drawCloudCluster(
                         centerX = ((w * 0.25f + drift * cloudSpan) % cloudSpan) - cloudOffset,
                         centerY = h * 0.19f,
-                        scale = w * 0.24f,
+                        scale = u * 0.24f,
                         color = cloudColor.copy(alpha = cloudAlpha),
                     )
                     drawCloudCluster(
                         centerX = ((w * 0.95f + drift * cloudSpan) % cloudSpan) - cloudOffset,
                         centerY = h * 0.31f,
-                        scale = w * 0.29f,
+                        scale = u * 0.29f,
                         color = cloudColor.copy(alpha = cloudAlpha * 0.88f),
                     )
                     if (condition == WeatherCondition.THUNDERSTORM || isRainy) {
                         drawCloudCluster(
                             centerX = ((w * 0.58f + drift * cloudSpan) % cloudSpan) - cloudOffset,
                             centerY = h * 0.13f,
-                            scale = w * 0.21f,
+                            scale = u * 0.21f,
                             color = cloudColor.copy(alpha = cloudAlpha * 0.74f),
                         )
                     }
@@ -454,6 +457,7 @@ fun IllustratedLandscapeCanvas(
                 isSnowy = isSnowy,
                 isGoldenHour = condition == WeatherCondition.GOLDEN_HOUR,
                 effectiveNight = effectiveNight,
+                isWideScreen = isWideScreen,
             )
 
             // Soft atmospheric valley mist nestled between the distant peaks and foreground hills
@@ -570,7 +574,7 @@ fun IllustratedLandscapeCanvas(
             val windSign = if (windDirectionDeg in 0..179) -1f else 1f
             val cabinX = w * 0.77f
             val cabinY = h * 0.755f
-            val cabinScale = w * 0.068f
+            val cabinScale = u * 0.068f
             val showSmoke = effectiveNight && condition != WeatherCondition.THUNDERSTORM
             if (showSmoke) {
                 drawChimneySmoke(
@@ -632,12 +636,24 @@ fun IllustratedLandscapeCanvas(
                 0f
             }
             val pineColor = palette.treeSilhouette
-            drawPineTree(w * 0.06f, h * 0.765f, w * 0.038f, h * 0.115f, pineColor, isSnowy, windLean, isFrosty)
-            drawPineTree(w * 0.115f, h * 0.752f, w * 0.030f, h * 0.092f, pineColor.copy(alpha = 0.88f), isSnowy, windLean, isFrosty)
-            drawPineTree(w * 0.165f, h * 0.742f, w * 0.023f, h * 0.072f, pineColor.copy(alpha = 0.78f), isSnowy, windLean, isFrosty)
-            drawPineTree(w * 0.885f, h * 0.752f, w * 0.034f, h * 0.098f, pineColor, isSnowy, windLean, isFrosty)
-            drawPineTree(w * 0.935f, h * 0.762f, w * 0.036f, h * 0.108f, pineColor, isSnowy, windLean, isFrosty)
-            drawPineTree(w * 0.655f, h * 0.742f, w * 0.022f, h * 0.065f, pineColor.copy(alpha = 0.76f), isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.06f, h * 0.765f, u * 0.038f, h * 0.115f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.115f, h * 0.752f, u * 0.030f, h * 0.092f, pineColor.copy(alpha = 0.88f), isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.165f, h * 0.742f, u * 0.023f, h * 0.072f, pineColor.copy(alpha = 0.78f), isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.885f, h * 0.752f, u * 0.034f, h * 0.098f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.935f, h * 0.762f, u * 0.036f, h * 0.108f, pineColor, isSnowy, windLean, isFrosty)
+            drawPineTree(w * 0.655f, h * 0.742f, u * 0.022f, h * 0.065f, pineColor.copy(alpha = 0.76f), isSnowy, windLean, isFrosty)
+
+            // Extra panoramic pine groves on tablets & wide screens so the wider valley feels lush and balanced
+            if (isWideScreen) {
+                drawPineTree(w * 0.025f, h * 0.758f, u * 0.032f, h * 0.096f, pineColor.copy(alpha = 0.92f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.215f, h * 0.736f, u * 0.021f, h * 0.066f, pineColor.copy(alpha = 0.72f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.455f, h * 0.740f, u * 0.024f, h * 0.074f, pineColor.copy(alpha = 0.74f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.505f, h * 0.748f, u * 0.031f, h * 0.092f, pineColor.copy(alpha = 0.84f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.555f, h * 0.738f, u * 0.022f, h * 0.068f, pineColor.copy(alpha = 0.72f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.615f, h * 0.746f, u * 0.026f, h * 0.078f, pineColor.copy(alpha = 0.80f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.845f, h * 0.746f, u * 0.026f, h * 0.080f, pineColor.copy(alpha = 0.86f), isSnowy, windLean, isFrosty)
+                drawPineTree(w * 0.972f, h * 0.756f, u * 0.030f, h * 0.092f, pineColor.copy(alpha = 0.90f), isSnowy, windLean, isFrosty)
+            }
 
             // 11. Foreground meadow blending seamlessly into lower card backdrop
             val fgTopColor = if (isSnowy && isDay) Color(0xFFD5E6F5) else palette.foregroundHill
@@ -723,17 +739,25 @@ private fun DrawScope.drawTwinMountains(
     isSnowy: Boolean,
     isGoldenHour: Boolean,
     effectiveNight: Boolean = false,
+    isWideScreen: Boolean = false,
 ) {
-    // Soft distant misty ridge visible through the central valley pass
+    // Soft distant misty ridge visible through the central valley pass (with extra alpine peak on wide tablets)
     val distantRidge = Path().apply {
-        moveTo(w * 0.25f, h)
-        lineTo(w * 0.25f, h * 0.65f)
-        quadraticTo(w * 0.40f, h * 0.585f, w * 0.50f, h * 0.625f)
-        quadraticTo(w * 0.60f, h * 0.575f, w * 0.75f, h * 0.65f)
-        lineTo(w * 0.75f, h)
+        moveTo(w * 0.22f, h)
+        lineTo(w * 0.22f, h * 0.65f)
+        if (isWideScreen) {
+            lineTo(w * 0.38f, h * 0.545f)
+            lineTo(w * 0.50f, h * 0.620f)
+            lineTo(w * 0.63f, h * 0.535f)
+            lineTo(w * 0.78f, h * 0.65f)
+        } else {
+            quadraticTo(w * 0.40f, h * 0.585f, w * 0.50f, h * 0.625f)
+            quadraticTo(w * 0.60f, h * 0.575f, w * 0.75f, h * 0.65f)
+        }
+        lineTo(w * 0.78f, h)
         close()
     }
-    drawPath(distantRidge, color = palette.farMountain.copy(alpha = 0.42f))
+    drawPath(distantRidge, color = palette.farMountain.copy(alpha = if (isWideScreen) 0.50f else 0.42f))
 
     // Main twin alpine peaks meeting in a natural curved V-shaped valley pass
     val mountainPath = Path().apply {

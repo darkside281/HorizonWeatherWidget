@@ -88,6 +88,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.horizon.weather.model.AlertSeverity
 import com.horizon.weather.model.DailyPoint
+import com.horizon.weather.model.DetailTileId
+import com.horizon.weather.model.OutdoorTileId
 import com.horizon.weather.model.MinutelyRainPoint
 import com.horizon.weather.model.TempUnit
 import com.horizon.weather.model.WeatherAlert
@@ -1461,86 +1463,91 @@ fun ExpandedMetricsGrid(
     palette: WeatherPalette,
     unit: TempUnit,
     windUnit: WindUnit = WindUnit.KMH,
+    tileOrder: List<DetailTileId> = DetailTileId.defaultOrder,
+    hiddenTiles: Set<DetailTileId> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Row 1: Visual UV Rainbow Meter + Visual Humidity Fill Bar
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            UvMeterTile(
+    val visibleTiles = tileOrder.filter { it !in hiddenTiles }
+    if (visibleTiles.isEmpty()) return
+
+    val pressurePlain = when (snapshot.pressureTrend) {
+        "Rising" -> "Improving weather"
+        "Falling" -> "Rain or clouds likely"
+        else -> when {
+            snapshot.pressureHpa >= 1020 -> "Calm & settled"
+            snapshot.pressureHpa <= 1002 -> "Unsettled weather"
+            else -> "Steady conditions"
+        }
+    }
+    val visPlain = when {
+        snapshot.visibilityKm >= 15 -> "Crystal clear view"
+        snapshot.visibilityKm >= 8 -> "Good visibility"
+        snapshot.visibilityKm >= 3 -> "Hazy in distance"
+        else -> "Foggy — drive carefully"
+    }
+
+    @Composable
+    fun RenderDetailTile(tile: DetailTileId, tileModifier: Modifier) {
+        when (tile) {
+            DetailTileId.UV_INDEX -> UvMeterTile(
                 uvIndex = snapshot.uvIndex,
                 safetyAdvice = snapshot.uvSafetyAdvice,
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
-            HumidityBarTile(
+            DetailTileId.HUMIDITY -> HumidityBarTile(
                 humidity = snapshot.humidity,
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
-        }
-
-        // Row 2: Visual Wind Compass Dial + Plain-English Dew Point
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            WindCompassTile(
+            DetailTileId.WIND -> WindCompassTile(
                 windKmh = snapshot.windKmh,
                 windGustsKmh = snapshot.windGustsKmh,
                 windDirectionDeg = snapshot.windDirectionDeg,
                 windUnit = windUnit,
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
-            DewPointTile(
+            DetailTileId.DEW_POINT -> DewPointTile(
                 dewPointC = snapshot.dewPointC,
                 unit = unit,
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
-        }
-
-        // Row 3: Circular Pressure Dial + Plain-English Visibility & Sky
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val pressurePlain = when (snapshot.pressureTrend) {
-                "Rising" -> "Improving weather"
-                "Falling" -> "Rain or clouds likely"
-                else -> when {
-                    snapshot.pressureHpa >= 1020 -> "Calm & settled"
-                    snapshot.pressureHpa <= 1002 -> "Unsettled weather"
-                    else -> "Steady conditions"
-                }
-            }
-            PressureDialTile(
+            DetailTileId.PRESSURE -> PressureDialTile(
                 pressureHpa = snapshot.pressureHpa,
                 trendLabel = pressurePlain,
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
-            val visPlain = when {
-                snapshot.visibilityKm >= 15 -> "Crystal clear view"
-                snapshot.visibilityKm >= 8 -> "Good visibility"
-                snapshot.visibilityKm >= 3 -> "Hazy in distance"
-                else -> "Foggy — drive carefully"
-            }
-            ExtraMetricTile(
+            DetailTileId.VISIBILITY -> ExtraMetricTile(
                 icon = Icons.Rounded.Visibility,
                 label = "Visibility",
                 subtitle = visPlain,
                 value = "${snapshot.visibilityKm.formatVisibility(windUnit)} ${windUnit.distLabel}",
                 detail = "${snapshot.cloudCoverPct}% cloud cover",
                 palette = palette,
-                modifier = Modifier.weight(1f),
+                modifier = tileModifier,
             )
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        visibleTiles.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RenderDetailTile(pair[0], Modifier.weight(1f))
+                if (pair.size == 2) {
+                    RenderDetailTile(pair[1], Modifier.weight(1f))
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -2219,8 +2226,12 @@ fun OutdoorActivityCard(
     snapshot: WeatherSnapshot,
     windUnit: WindUnit,
     palette: WeatherPalette,
+    tileOrder: List<OutdoorTileId> = OutdoorTileId.defaultOrder,
+    hiddenTiles: Set<OutdoorTileId> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
+    val visibleAll = tileOrder.filter { it !in hiddenTiles }
+    if (visibleAll.isEmpty()) return
     val isWet = snapshot.condition == WeatherCondition.DRIZZLE ||
         snapshot.condition == WeatherCondition.LIGHT_RAIN ||
         snapshot.condition == WeatherCondition.RAINY ||
@@ -2339,6 +2350,17 @@ fun OutdoorActivityCard(
         )
     }
 
+    val showUmbrella = OutdoorTileId.UMBRELLA in visibleAll
+    val activityMap = mapOf(
+        OutdoorTileId.STARGAZING to stargazing,
+        OutdoorTileId.RUNNING to running,
+        OutdoorTileId.LAUNDRY to laundry,
+        OutdoorTileId.DRIVING to driving,
+    )
+    val orderedActivities = visibleAll
+        .filter { it != OutdoorTileId.UMBRELLA }
+        .mapNotNull { activityMap[it] }
+
     GlassWeatherCard(palette = palette, modifier = modifier) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -2347,75 +2369,75 @@ fun OutdoorActivityCard(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(modifier = Modifier.height(12.dp))
 
-            // Dedicated plain-English Umbrella check for the day
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .padding(horizontal = 13.dp, vertical = 11.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            if (showUmbrella) {
+                Spacer(modifier = Modifier.height(12.dp))
+                // Dedicated plain-English Umbrella check for the day
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Umbrella,
-                        contentDescription = null,
-                        tint = umbrellaColor,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = "Umbrella",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Umbrella,
+                            contentDescription = null,
+                            tint = umbrellaColor,
+                            modifier = Modifier.size(18.dp),
                         )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Umbrella",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = umbrellaDetail,
+                                color = Color.White.copy(alpha = 0.76f),
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(umbrellaColor.copy(alpha = 0.22f))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
                         Text(
-                            text = umbrellaDetail,
-                            color = Color.White.copy(alpha = 0.76f),
-                            fontSize = 11.sp,
-                            maxLines = 2,
+                            text = umbrellaBadge,
+                            color = umbrellaColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(umbrellaColor.copy(alpha = 0.22f))
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = umbrellaBadge,
-                        color = umbrellaColor,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ActivityMiniTile(stargazing, Modifier.weight(1f))
-                ActivityMiniTile(running, Modifier.weight(1f))
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ActivityMiniTile(laundry, Modifier.weight(1f))
-                ActivityMiniTile(driving, Modifier.weight(1f))
+            orderedActivities.chunked(2).forEachIndexed { rowIdx, pair ->
+                Spacer(modifier = Modifier.height(if (!showUmbrella && rowIdx == 0) 12.dp else 10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ActivityMiniTile(pair[0], Modifier.weight(1f))
+                    if (pair.size == 2) {
+                        ActivityMiniTile(pair[1], Modifier.weight(1f))
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
